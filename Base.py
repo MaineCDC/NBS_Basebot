@@ -3997,6 +3997,7 @@ class NBSdriver(webdriver.Chrome):
             self.hospitalization_indicator = self.ReadText('//*[@id="INV128"]')
             self.admission_date = self.ReadDate('//*[@id="INV132"]')
             hospital_name = self.ReadText('//*[@id="INV184"]')
+            self.patient_die_from_illness = self.ReadText('//*[@id="INV145"]')
             self.discharge_date = self.ReadDate('//*[@id="INV133"]')
             if self.hospitalization_indicator == "Yes":
                 if not self.discharge_date:

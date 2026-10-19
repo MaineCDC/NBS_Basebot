@@ -43,7 +43,10 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
     
 
     load_dotenv()
-
+    dry_run = os.getenv("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+    if dry_run:
+        print("[Giardia] DRY-RUN enabled: no approvals, rejections, or emails will be sent.")
+    
     # Environment is driven by .env (ENVIRONMENT=development -> test site).
     # Computed here, after load_dotenv(), so it reflects .env rather than only a
     # shell variable. Defaults to production when ENVIRONMENT is unset.
@@ -170,19 +173,29 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
                     continue
                 
                 NBS.StandardChecks()
+                print(f"[Giardia] inv_id={inv_id} issues={NBS.issues}")
+
                 print("finished running standard checks", "current_iteration:", loop.n)
-                
+                actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     reviewed_ids.append(inv_id)
                     what_do.append("Approve Notification")
                     reason.append("Approved")
                     print("approved", "current_iteration:", loop.n)
-                    NBS.ApproveNotification()
+                    if not dry_run:
+
+                        NBS.ApproveNotification()
+                        actioned = True
+                        print(f"Approved notification for {inv_id}")
+                    else:
+                        print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
+                                        
                     # NBS.SendGiardiaEmail("Hey, please don't change anything at all and just click CN", inv_id)
                     # NBS.ReturnApprovalQueue()
                     # print("returning to approval queue..", "current_iteration:", loop.n)
 
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 print("returning to approval queue..", "ending_iteration:", loop.n)
 
                 if NBS.queue_loaded:
