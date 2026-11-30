@@ -254,7 +254,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
             except (StaleElementReferenceException , NoSuchElementException):
                 print(f"StaleElementReferenceException for clear_document_checkbox, trying again... retry_number: {i}")
                 time.sleep(1)
-            except TimeoutException:
+            except TimeoutException: 
                 print(f"TimeoutException for clear_document_checkbox, trying again... retry_number: {i}")
             except Exception as e:
                 print(f"{e} has occured for clear_document_checkbox, retry_number: {i}")
@@ -267,7 +267,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                     result.click()
                     break
             except StaleElementReferenceException:
-                    print(f"StaleElementReferenceException for document_type {document_type}, trying again... ")
+                print(f"StaleElementReferenceException for document_type {document_type}, trying again... ")
             except NoSuchElementException:
                 print(f"NoSuchElementException for document_type {document_type}, trying again... ")
             except Exception as e:
@@ -1491,8 +1491,27 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
             last_name = name_tokens[-2]
         first_name = first_name.upper().strip(",")
         last_name = last_name.upper().strip(",")
-        matches = NBS.patient_list.loc[(NBS.patient_list.FIRST_NM == first_name) & (NBS.patient_list.LAST_NM == last_name) & (NBS.patient_list.BIRTH_DT == pat_dob)]
-        unique_profiles = matches.PERSON_PARENT_UID.unique()
+        dob_matches = NBS.patient_list.loc[NBS.patient_list.BIRTH_DT == pat_dob]
+        name_matches = dob_matches.loc[
+            (dob_matches.FIRST_NM == first_name)
+            & (dob_matches.LAST_NM == last_name)
+        ]
+        patient_addresses = {
+            address.strip().upper()
+            for address in dob_matches.STREET_ADDRESS_1.fillna("").astype(str)
+            if address.strip()
+        }
+        same_name = (
+            (dob_matches.FIRST_NM == first_name)
+            & (dob_matches.LAST_NM == last_name)
+        )
+        same_address = (
+            dob_matches.STREET_ADDRESS_1.fillna("").astype(str).str.strip().str.upper().isin(patient_addresses)
+            if patient_addresses
+            else pd.Series(False, index=dob_matches.index)
+        )
+        matches = dob_matches.loc[same_name | same_address]
+        unique_profiles = matches.PERSON_PARENT_UID.dropna().unique()
         if len(unique_profiles) >= 2:
             print('Possible merge(s) found. Lab skipped.')
             what_do.append('Possible merge(s) found. Lab skipped.')
@@ -1688,16 +1707,16 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                     NBS.find_element(By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input').send_keys("Yes")
                     if resulted_test_table["Coded Result / Organism Name"].iloc[0] != "":
                         print(f"fgen: {genotype}")
-                        if pd.isna(resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+)').loc[0,0]
-                        elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                        if pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                            genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+)').loc[0,0]
+                        elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                            genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
                     elif resulted_test_table["Text Result"].iloc[0] != "":
                         print(f"sgen: {genotype}")
-                        if pd.isna(resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Text Result"].str.extract(r'(\d+)').loc[0,0]
-                        elif not pd.isna(resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                        if pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                            genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+)').loc[0,0]
+                        elif not pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                            genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
                     print(f"gen: {genotype}")
                     if genotype is not None:
                         NBS.find_element(By.XPATH, '//*[@id="ME121011"]').send_keys(genotype)
@@ -1707,15 +1726,15 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                 WebDriverWait(NBS,NBS.wait_before_timeout).until(EC.presence_of_element_located((By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input')))
                 NBS.find_element(By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input').send_keys("Yes")
                 if resulted_test_table["Coded Result / Organism Name"].iloc[0] != "":
-                    if pd.isna(resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+)').loc[0,0]
-                    elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Coded Result / Organism Name"].str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                    if pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                        genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+)').loc[0,0]
+                    elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                        genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
                 elif resulted_test_table["Text Result"].iloc[0] != "":
-                    if pd.isna(resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Text Result"].str.extract(r'(\d+)').loc[0,0]
-                    elif not pd.isna(resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Text Result"].str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                    if pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                        genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+)').loc[0,0]
+                    elif not pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
+                        genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
                 elif resulted_test_table["Numeric Result"].iloc[0] != "":
                     numeric_result = resulted_test_table["Numeric Result"].iloc[0]
                     if isinstance(numeric_result, (int, float, np.integer, np.floating)):

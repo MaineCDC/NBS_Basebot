@@ -98,7 +98,7 @@ class Audrey(NBSdriver):
         # Execute query and close connection
         print (f'Connected to {self.nbs_rdb_name}. Executing query...')
         #query = f"SELECT PERSON_PARENT_UID, UPPER(FIRST_NM) AS FIRST_NM, UPPER(LAST_NM) AS LAST_NM, BIRTH_DT FROM {self.nbs_patient_list_view} WHERE (FIRST_NM IS NOT NULL) AND (LAST_NM IS NOT NULL) AND (BIRTH_DT IS NOT NULL) AND (RECORD_STATUS_CD = 'ACTIVE')"
-        query = f"SELECT PATIENT_KEY,PATIENT_MPR_UID as PERSON_PARENT_UID ,PATIENT_LOCAL_ID,PATIENT_FIRST_NAME as FIRST_NM,PATIENT_LAST_NAME as LAST_NM,PATIENT_DOB as BIRTH_DT FROM {self.nbs_patient_list_view} "
+        query = f"SELECT PATIENT_KEY,PATIENT_MPR_UID as PERSON_PARENT_UID ,PATIENT_LOCAL_ID,PATIENT_FIRST_NAME as FIRST_NM,PATIENT_LAST_NAME as LAST_NM,PATIENT_DOB as BIRTH_DT,PATIENT_STREET_ADDRESS_1 AS STREET_ADDRESS_1 FROM {self.nbs_patient_list_view} "
  
         self.patient_list = pd.read_sql_query(query, Connection)
         self.patient_list = self.patient_list.drop_duplicates(ignore_index=True)
@@ -990,7 +990,7 @@ class Audrey(NBSdriver):
     """
 
         self.send_smtp_email(
-            "vaishnavi.appidi@maine.gov",
+            "disease.reporting@maine.gov",
             "REPORT: NBSbot (Audrey Notification) AKA Audrey",
             body,
             "Audrey bot started running"

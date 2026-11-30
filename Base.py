@@ -13,6 +13,7 @@ from selenium.common.exceptions import (
     NoSuchElementException,
     ElementClickInterceptedException,
     NoAlertPresentException,
+    NoSuchWindowException,
     StaleElementReferenceException,
     JavascriptException,
 )
@@ -1535,29 +1536,29 @@ class NBSdriver(webdriver.Chrome):
 
     def CheckConfirmationDate(self):
         """Confirmation date must be on or after report/received/investigation date."""
-        confirmation_date = self.ReadDate('//*[@id="INV162"]')
-        if not confirmation_date:
+        self.confirmation_date = self.ReadDate('//*[@id="INV162"]')
+        if not self.confirmation_date:
             self.issues.append("Confirmation date is blank.")
-            print(f"confirmation_date: {confirmation_date}")
+            print(f"self.confirmation_date: {self.confirmation_date}")
         else:
-            if self.received_date and confirmation_date < self.received_date:
+            if self.received_date and self.confirmation_date < self.received_date:
+                self.issues.append("Confirmation date cannot be prior to received date.")
+                print(f"self.confirmation_date: {self.confirmation_date}")
+            if self.report_date and self.confirmation_date < self.report_date:
                 self.issues.append("Confirmation date cannot be prior to report date.")
-                print(f"confirmation_date: {confirmation_date}")
-            if self.report_date and confirmation_date < self.report_date:
-                self.issues.append("Confirmation date cannot be prior to report date.")
-                print(f"confirmation_date: {confirmation_date}")
+                print(f"self.confirmation_date: {self.confirmation_date}")
             if (
                 self.investigation_start_date
-                and confirmation_date < self.investigation_start_date
+                and self.confirmation_date < self.investigation_start_date
             ):
                 self.issues.append(
                     "Confirmation date cannot be before investigation start date."
                 )
-                print(f"confirmation_date: {confirmation_date}")
-            if confirmation_date > self.now:
+                print(f"self.confirmation_date: {self.confirmation_date}")
+            if self.confirmation_date > self.now:
                 self.issues.append("Confirmation date cannot be in the future.")
-                print(f"confirmation_date: {confirmation_date}")
-        return confirmation_date
+                print(f"self.confirmation_date: {self.confirmation_date}")
+        return self.confirmation_date
 
     def CheckWhereDisease(self):
         """Where disease acquired check (from older ANA logic)."""
@@ -2711,7 +2712,7 @@ class NBSdriver(webdriver.Chrome):
             print("Already authenticated on NBS portal page; continuing.")
             self.find_element(By.XPATH, portal_link_xpath).click()
             return
-        self.get_credentials()
+        #self.get_credentials()
         self.set_credentials(self.username, self.password)
         login_button_path = '//*[@id="passwordBlock"]/div[3]/input'
         
@@ -3921,31 +3922,7 @@ class NBSdriver(webdriver.Chrome):
             self.issues.append("Detection method is missing")
             print(f"detection_method: {detection_method}")
 
-    def CheckConfirmationDate(self):
-        """Confirmation date must be on or after report/received/investigation date."""
-        confirmation_date = self.ReadDate('//*[@id="INV162"]')
-        if not confirmation_date:
-            self.issues.append("Confirmation date is blank.")
-            print(f"confirmation_date: {confirmation_date}")
-        else:
-            if self.received_date and confirmation_date < self.received_date:
-                self.issues.append("Confirmation date cannot be prior to report date.")
-                print(f"confirmation_date: {confirmation_date}")
-            if self.report_date and confirmation_date < self.report_date:
-                self.issues.append("Confirmation date cannot be prior to report date.")
-                print(f"confirmation_date: {confirmation_date}")
-            if (
-                self.investigation_start_date
-                and confirmation_date < self.investigation_start_date
-            ):
-                self.issues.append(
-                    "Confirmation date cannot be before investigation start date."
-                )
-                print(f"confirmation_date: {confirmation_date}")
-            if confirmation_date > self.now:
-                self.issues.append("Confirmation date cannot be in the future.")
-                print(f"confirmation_date: {confirmation_date}")
-        return confirmation_date
+    
 
     def CheckWhereDisease(self):
         """Where disease acquired check (from older ANA logic)."""
@@ -4550,97 +4527,125 @@ class NBSdriver(webdriver.Chrome):
         xpath = '//*[@id="INV167"]'
         self.find_element(By.XPATH, xpath).send_keys(note)
 
-    def RejectNotification(self, n: int = 2):
+    def _switch_to_window_with_element(
+        self, xpaths, main_window_handle, existing_handles=None
+    ):
+        """Switch to the newly opened popup containing one of the target elements."""
+        existing_handles = set(existing_handles or (main_window_handle,))
+
+        def find_target(driver):
+            new_handles = [
+                handle for handle in driver.window_handles
+                if handle not in existing_handles
+            ]
+            for handle in new_handles:
+                try:
+                    driver.switch_to.window(handle)
+                    driver.switch_to.default_content()
+
+                    def search_context():
+                        for xpath in xpaths:
+                            if driver.find_elements(By.XPATH, xpath):
+                                return xpath
+                        frames = driver.find_elements(By.CSS_SELECTOR, "iframe, frame")
+                        for frame in frames:
+                            try:
+                                driver.switch_to.frame(frame)
+                                match = search_context()
+                                if match:
+                                    return match
+                                driver.switch_to.parent_frame()
+                            except (NoSuchWindowException, StaleElementReferenceException):
+                                driver.switch_to.default_content()
+                        return None
+
+                    xpath = search_context()
+                    if xpath:
+                        return handle, xpath
+                except (NoSuchWindowException, StaleElementReferenceException):
+                    continue
+            return False
+
+        try:
+            return WebDriverWait(self, self.wait_before_timeout).until(find_target)
+        except TimeoutException as exc:
+            self.switch_to.window(main_window_handle)
+            raise TimeoutException(
+                f"New popup did not show any expected controls: {', '.join(xpaths)}. "
+                f"Current handles: {self.window_handles}"
+            ) from exc
+
+    def RejectNotification(self, n: int = 1):
         """
         Reject notification on nth case in notification queue.
         To be used when issues were encountered during review of the case.
         """
         print("issues seen in reject:", self.issues)
-        reject_path = f'//*[@id="parent"]/tbody/tr[1]/td[2]/img'
-        #//*[@id="parent"]/tbody/tr[1]/td[2]/img
+        reject_path = f'//*[@id="parent"]/tbody/tr[{n}]/td[2]/img'
         main_window_handle = self.current_window_handle
-        WebDriverWait(self, self.wait_before_timeout).until(EC.element_to_be_clickable((By.XPATH, reject_path)))
+        WebDriverWait(self, self.wait_before_timeout).until(
+            EC.element_to_be_clickable((By.XPATH, reject_path))
+        )
         self.find_element(By.XPATH, reject_path).click()
-
-        try:
-            WebDriverWait(self, self.wait_before_timeout).until(
-                lambda driver: len(driver.window_handles) > 1
-            )
-        except TimeoutException:
-            return
-
         rejection_comment_window = None
         print("rejection windows: ", self.window_handles, "current_window: ", main_window_handle)
-        for handle in self.window_handles:
-            if handle == main_window_handle:
-                continue
+        handles = self.window_handles
+        
+        for handle in handles:
             self.switch_to.window(handle)
-            if self.find_elements(By.XPATH, '//*[@id="rejectComments"]'):
-                rejection_comment_window = handle
-                print(f"Found rejection popup in window handle {handle}")
-                break
-
-        if rejection_comment_window is None:
-            rejection_comment_window = next(
-                (handle for handle in self.window_handles if handle != main_window_handle),
-                None,
-            )
-            if rejection_comment_window:
-                self.switch_to.window(rejection_comment_window)
-
+            print(self.title)
+            # if handle != main_window_handle:
+            #     rejection_comment_window = handle
+            #     break
+        # Pick the comment popup window. Preserve the original index selection
+        # for the normal 2-3 window case, but guard against an IndexError when
+        # only a single window is present (which would otherwise crash the case).
+        if len(handles) > 2:
+            rejection_comment_window = handles[2]
+        elif len(handles) > 1:
+            rejection_comment_window = handles[1]
+        else:
+            rejection_comment_window = handles[0] if handles else None
         if rejection_comment_window:
-            reject_text = WebDriverWait(self, self.wait_before_timeout).until(
-                EC.visibility_of_element_located((By.XPATH, '//*[@id="rejectComments"]'))
-            )
+            self.switch_to.window(rejection_comment_window)
             timestamp = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
             self.issues.append("-nbsbot " + timestamp)
-            reject_text.clear()
-            reject_text.send_keys(" ".join(self.issues))
-            WebDriverWait(self, self.wait_before_timeout).until(
-                EC.element_to_be_clickable((By.XPATH, "/html/body/form/table/tbody/tr[3]/td/input[1]"))
+            self.find_element(By.XPATH, '//*[@id="rejectComments"]').send_keys(
+                " ".join(self.issues)
+            )
+            self.find_element(
+                By.XPATH, "/html/body/form/table/tbody/tr[3]/td/input[1]"
             ).click()
             self.switch_to.window(main_window_handle)
             self.num_rejected += 1
 
-    def ApproveNotification(self, n: int = 1):
+    def ApproveNotification(self):
         """Approve notification on first case in notification queue."""
-        approval_path = f'//*[@id="parent"]/tbody/tr[1]/td[{n}]/img'
-        main_window_handle = getattr(self, "main_window_handle", self.current_window_handle)
-        WebDriverWait(
-            self,
-            self.wait_before_timeout,
-        ).until(EC.element_to_be_clickable((By.XPATH, approval_path)))
-        self.find_element(By.XPATH, approval_path).click()
+        main_window_handle = self.current_window_handle
+        self.find_element(By.XPATH, '//*[@id="parent"]/tbody/tr[1]/td[1]/img').click()
+        approval_comment_window = None
+        handles = self.window_handles
+        for handle in handles:
+            self.switch_to.window(handle)
+            print(self.title)
 
-        try:
-            WebDriverWait(self, self.wait_before_timeout).until(
-                lambda driver: len(driver.window_handles) > 1
-            )
-        except TimeoutException:
-            return
-
-        secondary_handles = [
-            handle for handle in self.window_handles if handle != main_window_handle
-        ]
-        if not secondary_handles:
-            return
-
-        self.switch_to.window(secondary_handles[-1])
-        submit_button = WebDriverWait(
-            self,
-            self.wait_before_timeout,
-        ).until(
-            EC.element_to_be_clickable(
-                (By.XPATH, '//*[@id="approve"]/table/tbody/tr[2]/td/input[1]')
-            )
-        )
-        submit_button.click()
-        self.switch_to.window(main_window_handle)
-        self.num_approved += 1
-
-    # Backward-compatible alias for the common spelling used elsewhere in the
-    # repo and in operator scripts.
-    ApprovalNotification = ApproveNotification
+        # Guard against an IndexError when only one window is present (see
+        # RejectNotification); preserve the original selection otherwise.
+        if len(handles) > 2:
+            approval_comment_window = handles[2]
+        elif len(handles) > 1:
+            approval_comment_window = handles[1]
+        else:
+            approval_comment_window = handles[0] if handles else None
+        # for handle in self.window_handles:
+        #     if handle != main_window_handle:
+        #         approval_comment_window = handle
+        #         break
+        if approval_comment_window:
+            self.switch_to.window(approval_comment_window)
+            self.find_element(By.XPATH, '//*[@id="approve"]/table/tbody/tr[2]/td/input[1]').click()
+            self.switch_to.window(main_window_handle)
+            self.num_approved += 1
 
     # Email summary methods for specific bots
 
