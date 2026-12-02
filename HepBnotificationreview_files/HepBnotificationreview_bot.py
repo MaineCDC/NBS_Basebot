@@ -32,7 +32,7 @@ reason = []
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
 @error_handle
-def start_HepBnotificationreview(username, passcode, login_complete=None, is_logged_in=False):
+def start_HepBnotificationreview(username, password, login_complete=None, is_logged_in=False):
 
     from .HepBnotificationreview import HepBNotificationReview
 
@@ -51,12 +51,18 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
     from bot_env import is_production, target_site_label
     print(f"[HepBnotificationreview] target site: {target_site_label('HepBnotificationreview')}")
     NBS = HepBNotificationReview(production=is_production('HepBnotificationreview'))
+    print(f"[HepBnotificationreview] HepBNotificationReview object created")
 
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
+    print(f"[HepBnotificationreview] Credentials set")
+    print(f"[HepBnotificationreview] About to login (is_logged_in={is_logged_in})...")
     NBS.log_in(is_logged_in)
+    print(f"[HepBnotificationreview] Login complete, setting event...")
     if login_complete is not None:
         login_complete.set()
+    print(f"[HepBnotificationreview] Login event set. Now navigating to approval queue...")
     NBS.GoToApprovalQueue()
+    print(f"[HepBnotificationreview] Successfully navigated to approval queue!")
 
     patients_to_skip = []
     error_list = []
@@ -87,8 +93,10 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
         # Incremental save: snapshot every save_every iterations so a hard kill
         # loses at most that batch, not the whole pass.
         if loop.n and loop.n % save_every == 0 and NBS.reviewed_ids:
-            NBS.save_and_print_results("HepB",
-                {'Inv ID': NBS.reviewed_ids, 'Action': NBS.what_do, 'Reason': NBS.reason}, "final")
+            NBS.safe_save_excel(
+                pd.DataFrame({'Inv ID': NBS.reviewed_ids, 'Action': NBS.what_do, 'Reason': NBS.reason}),
+                f"saved/HepB/HepB_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx",
+            )
         try:
             #Sort review queue so that only Hepatitis B investigations are listed
             paths = {
@@ -97,7 +105,7 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
                 "clear_checkbox_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[2]/input',
                 "click_ok_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[1]',
                 "click_cancel_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[2]',
-                "tests":["Hepatitis B", "HEPATITIS B", "HBV"],
+                "tests":["Hepatitis B","HBV"],
                 "submit_date_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[3]/a'
             }
             
@@ -147,17 +155,19 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
                 # Track whether the case actually left the queue. If it did NOT,
                 # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     NBS.reviewed_ids.append(inv_id)
                     NBS.what_do.append("DRY-RUN would Approve" if dry_run else "Approve Notification")
                     NBS.reason.append('No issues found.')
                     if not dry_run:
+                        
                         NBS.ApproveNotification()
                         actioned = True
                         print(f"Approved notification for {inv_id}")
                     else:
                         print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
@@ -252,10 +262,10 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
                 log_offending = "<unknown>"
             print(f"[HepB] recording poison case {log_offending!r} as skipped and advancing.")
             n += 1
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"[HepB] queue recovery after exception failed: {recover_err}")
 
             # Once the queue is empty, SortQueue/CheckFirstCase keep throwing
             # (stale element / nothing to read) and that lands here every pass.
@@ -280,11 +290,12 @@ def start_HepBnotificationreview(username, passcode, login_complete=None, is_log
 
 
     print("ending, printing, saving")
-    NBS.save_and_print_results("HepB",
+    bot_act = pd.DataFrame(
         {'Inv ID': NBS.reviewed_ids,
         'Action': NBS.what_do,
         'Reason': NBS.reason
-        }, "final")
+        })
+    NBS.safe_save_excel(bot_act, f"saved/HepB/HepB_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx")
     print("excel sheet created")
     
 if __name__ == '__main__':

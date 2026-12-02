@@ -31,14 +31,14 @@ reason = []
 
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 @error_handle
-def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=False):
+def start_ILIOutbreak(username, password, login_complete=None, is_logged_in=False):
 
     load_dotenv()
     from .ILIOutbreak import ILIOutbreak
     from bot_env import is_production, target_site_label
     print(f"[ILIOutbreak] target site: {target_site_label('ILIOutbreak')}")
     NBS = ILIOutbreak(production=is_production('ILIOutbreak'))
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
     NBS.log_in(is_logged_in)
     if login_complete is not None:
         login_complete.set()
@@ -71,8 +71,10 @@ def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=Fals
         # Incremental save: snapshot every save_every iterations so a hard kill
         # loses at most that batch, not the whole pass.
         if loop.n and loop.n % save_every == 0 and NBS.reviewed_ids:
-            NBS.save_and_print_results("ILIOutbreak",
-                {'Inv ID': NBS.reviewed_ids, 'Action': what_do, 'Reason': reason}, "final")
+            NBS.safe_save_excel(
+                pd.DataFrame({'Inv ID': NBS.reviewed_ids, 'Action': what_do, 'Reason': reason}),
+                f"saved/ILIOutbreak/ILIOutbreak_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx",
+            )
         try:
             #Sort review queue so that ILIOutbreak investigations are listed
             paths = {
@@ -118,6 +120,7 @@ def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=Fals
                 # Track whether the case actually left the queue. If it did NOT,
                 # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     NBS.reviewed_ids.append(inv_id)
                     what_do.append("Approved Notification")
@@ -125,7 +128,7 @@ def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=Fals
                     print("Approved Notification")
                     NBS.ApproveNotification()
                     actioned = True
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
@@ -193,10 +196,10 @@ def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=Fals
             if NBS.initial_name:
                 skipped_names.add(NBS.initial_name)
             n += 1
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"[ILIOutbreak] queue recovery after exception failed: {recover_err}")
             # Stop spinning once the queue is empty/unstable (stale reads land here).
             if consecutive_errors >= max_consecutive_errors:
                 print("Queue appears empty/unstable after consecutive errors; ending run.")
@@ -208,11 +211,12 @@ def start_ILIOutbreak(username, passcode, login_complete=None, is_logged_in=Fals
     #NBS.CreateExcelSheet()
     
     print("ending, printing, saving")
-    NBS.save_and_print_results("ILIOutbreak",
+    bot_act = pd.DataFrame(
         {'Inv ID': NBS.reviewed_ids,
         'Action': what_do,
         'Reason': reason
-        }, "final")
+        })
+    NBS.safe_save_excel(bot_act, f"saved/ILIOutbreak/ILIOutbreak_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx")
     print("Excel file created")
 
 if __name__ == '__main__':

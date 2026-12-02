@@ -2,7 +2,7 @@ from threading import Event
 from datetime import datetime
 import time, os
 # Import every bot's entry point. All of these now share the unified
-# (username, passcode, login_complete, is_logged_in) shared-session contract.
+# (username, password, login_complete, is_logged_in) shared-session contract.
 from anaplasma_files.anaplasma_bot import start_anaplasma
 from audrey_files.audrey_bot import start_audrey
 from athena_files.athena_bot import start_athena
@@ -24,10 +24,10 @@ from selenium.webdriver.chrome.options import Options
 CHROME_PORT = 9223
 USER_DATA_DIR = os.getcwd() + r"\chrome-bot-profile"
 
-# Minutes to wait between full round-robin passes when running in continuous mode
-# (i.e. when athena is selected -- see run_bots). Defaults to one hour. Periodic
-# activity also keeps the NBS session warm. Same knob as run_athena_loop.py.
-LOOP_MINUTES = int(os.getenv("ATHENA_LOOP_MINUTES", "30"))
+# Seconds to wait after a full pass over every selected bot before looping back
+# to re-check each dropdown for new cases. The periodic queue activity also keeps
+# the NBS session warm so no re-login is needed. Override with IDLE_BACKOFF_SECONDS.
+IDLE_BACKOFF_SECONDS = int(os.getenv("IDLE_BACKOFF_SECONDS", "300"))
 
 
 def kill_bot_profile_chrome():
@@ -168,27 +168,6 @@ def selection():
             return
 
 
-def _run_pass(targets, username, passcode, login_complete, first_cycle):
-    """Run every selected bot once, in order. The very first bot of the very
-    first cycle performs the single RSA login (is_logged_in=False); every other
-    run -- later bots this cycle and every bot on later cycles -- reuses the warm
-    shared session (is_logged_in=True), since RSA passcodes are single-use.
-    Each bot's @error_handle already logs its own exceptions; we also guard here
-    so one bad bot never stops the pass."""
-    for i, target in enumerate(targets):
-        is_logged_in = not (first_cycle and i == 0)
-        name = target.__name__.replace('start_', '')
-        print(f"starting bot {i + 1}/{len(targets)}: {name} "
-              f"({'reusing session' if is_logged_in else 'logging in'})")
-        try:
-            target(username, passcode, login_complete, is_logged_in)
-        except Exception as e:
-            # @error_handle already wrote the traceback to error_logs.txt;
-            # keep going so a single failing bot can't halt the others.
-            print(f"{name} raised an error; continuing: {e}")
-        print(f"finished bot {name}; moving to the next bot...")
-
-
 def run_bots():
     print("**select bots** (selection order is the round-robin order)")
     print("1. athena")
@@ -233,36 +212,52 @@ def run_bots():
             print("No selected bots are compatible with this session. Nothing to run.")
             return
 
-        username = input('Enter your SOM username ("first_name.last_name"):')
-        passcode = input('Enter your RSA passcode:')
+        username = input('Enter your SOM username ("first_name.last_name"): ').strip()
+        password = input('Enter your RSA password: ').strip()
+        print("\n>>> Launching Chrome with remote debugging port 9223...")
         chrome_process = launch_chrome()
+        print(">>> Chrome launched successfully. Bots will connect to it now.\n")
 
-        # Athena is meant to run continuously: keep re-checking the COVID queue,
-        # sleep an hour, run again, until the session needs a fresh login. So when
-        # athena is among the selected bots we loop the whole round-robin on a
-        # timer (like run_athena_loop.py). For any other selection we keep the
-        # single-pass-and-stop behavior, because the old unconditional auto-rerun
-        # spammed a "bot run" email every cycle even with no new cases.
+        # Use 55 minutes between cycles when only Athena and Strep are selected.
+        # Allow an explicit override via the IDLE_BACKOFF_SECONDS environment variable.
+        default_backoff = 1800 if len(targets) == 2 and set(targets) == {start_athena, start_strep} else IDLE_BACKOFF_SECONDS
+        sleep_seconds = int(os.getenv("IDLE_BACKOFF_SECONDS", str(default_backoff)))
+        if sleep_seconds == 1800 and os.getenv("IDLE_BACKOFF_SECONDS") is None:
+            print("Selected Athena + Strep; using 30-minute idle backoff between cycles.")
+
+        # CONTINUOUS ROUND-ROBIN: run the selected bots in the user's order,
+        # over and over. The FIRST bot of the FIRST cycle performs the single
+        # login (is_logged_in=False); every other run reuses the warm shared
+        # session (is_logged_in=True). Each bot ends its own pass when its queue
+        # is empty, then the next bot runs; after the last bot we sleep briefly
+        # and loop back to re-check every dropdown for newly arrived cases.
+        # The @error_handle decorator on each start_* already logs per-bot
+        # exceptions, and we also guard here so one bad bot never stops the loop.
         # Stop cleanly any time with Ctrl-C.
-        if start_athena in targets:
-            print("\n=========== STARTING CONTINUOUS LOOP (athena selected) ==========="
-                  f"\nLooping the selected bots every {LOOP_MINUTES} minutes. Ctrl-C to stop.")
-            cycle = 0
-            while True:
-                cycle += 1
-                print(f"\n================= LOOP CYCLE {cycle} =================")
-                _run_pass(targets, username, passcode, login_complete,
-                          first_cycle=(cycle == 1))
-                print(f"================= CYCLE {cycle} COMPLETE ================="
-                      f"\nWaiting {LOOP_MINUTES} minutes, then re-checking the "
-                      f"queues. (Ctrl-C to stop.)")
-                time.sleep(LOOP_MINUTES * 30)
-        else:
-            print("\n================= STARTING SINGLE PASS =================")
-            _run_pass(targets, username, passcode, login_complete, first_cycle=True)
-            print("================= PASS COMPLETE ================="
-                  "\nAll selected bots have run once. Stopping (no auto-rerun). "
-                  "Run start_bots.py again for another pass.")
+        cycle = 0
+        while True:
+            cycle += 1
+            print(f"\n{'='*60}")
+            print(f"CYCLE {cycle} - Starting {len(targets)} bot(s)")
+            print(f"{'='*60}")
+            for i, target in enumerate(targets):
+                is_logged_in = not (cycle == 1 and i == 0)
+                name = target.__name__.replace('start_', '')
+                login_mode = 'reusing session' if is_logged_in else 'logging in (FRESH)'
+                print(f"\n[{name}] Starting bot ({i+1}/{len(targets)}) - {login_mode}")
+                try:
+                    target(username, password, login_complete, is_logged_in)
+                    print(f"[{name}] [OK] Completed successfully")
+                except Exception as e:
+                    # @error_handle already wrote the traceback to error_logs.txt;
+                    # keep cycling so a single failing bot can't halt the others.
+                    print(f"[{name}] [ERROR] {e}")
+
+            print(f"\n{'='*60}")
+            print(f"CYCLE {cycle} COMPLETE - All bots finished this pass")
+            print(f"{'='*60}")
+            print(f"No more cases this pass. Sleeping {sleep_seconds}s for new cases...")
+            time.sleep(sleep_seconds)
 
     except KeyboardInterrupt:
         print("\nStop requested (Ctrl-C). Shutting the bots down cleanly...")

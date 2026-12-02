@@ -9,8 +9,8 @@ from selenium.webdriver.support import expected_conditions as EC
 from datetime import datetime
 from datetime import timedelta
 from epiweeks import Week
-from selenium.common.exceptions import ElementNotInteractableException,StaleElementReferenceException
-from selenium.common.exceptions import NoSuchElementException,TimeoutException
+from selenium.common.exceptions import ElementNotInteractableException, StaleElementReferenceException, NoSuchWindowException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from time import sleep
 #import dask.dataframe as dd
 
@@ -73,10 +73,11 @@ class Audrey(NBSdriver):
         """ Read information required to connect to the NBS database."""
         self.nbs_db_driver = self.config.get('NBSdb', 'driver')
         self.nbs_db_server = self.config.get('NBSdb', 'server')
+        self.nbs_db_port = self.config.get('NBSdb', 'port')
         self.nbs_rdb_name = self.config.get('NBSdb', 'rdb')
         self.nbs_db_username = self.config.get('NBSdb', 'username')
         self.nbs_db_pwd = self.config.get('NBSdb', 'pwd')
-        self.nbs_odse_name = self.config.get('NBSdb', 'odse')
+       # self.nbs_odse_name = self.config.get('NBSdb', 'odse')
         self.nbs_unassigned_covid_lab_table = self.config.get('NBSdb', 'unassigned_covid_lab_table')
         self.nbs_patient_list_view = self.config.get('NBSdb', 'patient_list_view')
 
@@ -86,17 +87,19 @@ class Audrey(NBSdriver):
         is then stored in a DataFrame for future use."""
 
         # Connect to database
-        print(f'RETRIEVE NBS PATIENT LIST:\nConnecting to {self.nbs_odse_name} database...')
-        connectionString = f"DRIVER={{{ self.nbs_db_driver }}}; SERVER={self.nbs_db_server}; DATABASE={self.nbs_odse_name}; UID={self.nbs_db_username}; PWD={self.nbs_db_pwd}; TrustServerCertificate=yes"
+        print(f'RETRIEVE NBS PATIENT LIST:\nConnecting to {self.nbs_rdb_name} database...')
+        connectionString = f"DRIVER={{{ self.nbs_db_driver }}}; SERVER={self.nbs_db_server},{self.nbs_db_port}; DATABASE={self.nbs_rdb_name}; UID={self.nbs_db_username}; PWD={self.nbs_db_pwd}; TrustServerCertificate=yes"
         print(f"cstring: {connectionString}")
         Connection = pyodbc.connect(connectionString)
         # "Driver={" + self.nbs_db_driver + "};"
         #                       f"Server={self.nbs_db_server};"
-        #                       f"Database={self.nbs_odse_name};"
+        #                       f"Database={self.nbs_rdb_name};"
         #                       "Trusted_Connection=yes;"
         # Execute query and close connection
-        print (f'Connected to {self.nbs_odse_name}. Executing query...')
-        query = f"SELECT PERSON_PARENT_UID, UPPER(FIRST_NM) AS FIRST_NM, UPPER(LAST_NM) AS LAST_NM, BIRTH_DT FROM {self.nbs_patient_list_view} WHERE (FIRST_NM IS NOT NULL) AND (LAST_NM IS NOT NULL) AND (BIRTH_DT IS NOT NULL) AND (RECORD_STATUS_CD = 'ACTIVE')"
+        print (f'Connected to {self.nbs_rdb_name}. Executing query...')
+        #query = f"SELECT PERSON_PARENT_UID, UPPER(FIRST_NM) AS FIRST_NM, UPPER(LAST_NM) AS LAST_NM, BIRTH_DT FROM {self.nbs_patient_list_view} WHERE (FIRST_NM IS NOT NULL) AND (LAST_NM IS NOT NULL) AND (BIRTH_DT IS NOT NULL) AND (RECORD_STATUS_CD = 'ACTIVE')"
+        query = f"SELECT PATIENT_KEY,PATIENT_MPR_UID as PERSON_PARENT_UID ,PATIENT_LOCAL_ID,PATIENT_FIRST_NAME as FIRST_NM,PATIENT_LAST_NAME as LAST_NM,PATIENT_DOB as BIRTH_DT,PATIENT_STREET_ADDRESS_1 AS STREET_ADDRESS_1 FROM {self.nbs_patient_list_view} "
+ 
         self.patient_list = pd.read_sql_query(query, Connection)
         self.patient_list = self.patient_list.drop_duplicates(ignore_index=True)
         Connection.close()
@@ -904,42 +907,37 @@ class Audrey(NBSdriver):
 
     def create_notification(self):
         """After completing a case create notification for it."""
-        def _js_or_click(xpath):
-            # Native clicks are swallowed by NBS's jQuery handler on current Chrome;
-            # run the element's own onclick directly instead.
-            el = self.find_element(By.XPATH, xpath)
-            oc = el.get_attribute("onclick")
-            if oc:
-                self.execute_script(oc)
-            else:
-                el.click()
+        create_button_path = '//*[@id="createNoti"]'
+        submit_button_path = '//*[@id="botcreatenotId"]/input[1]'
+
         for i in range(3):
             try:
-                create_button_path = '//*[@id="createNoti"]'
-                WebDriverWait(self,self.wait_before_timeout).until(EC.presence_of_element_located((By.XPATH, create_button_path)))
-                _js_or_click(create_button_path)
-                sleep(2)
-                self.switch_to_secondary_window()
-                submit_button_path = '//*[@id="botcreatenotId"]/input[1]'
-                WebDriverWait(self,self.wait_before_timeout).until(EC.presence_of_element_located((By.XPATH, submit_button_path)))
-                _js_or_click(submit_button_path)
-                sleep(2)
-                # Always return to a live main window (the popup may have closed).
-                try:
-                    self.switch_to.window(self.main_window_handle)
-                except Exception:
-                    handles = self.window_handles
-                    if handles:
-                        self.switch_to.window(handles[0])
-                break
-            except TimeoutException:
-                print(f"Timeout waiting for create_notification, retry_number: {i}")
+                WebDriverWait(self, self.wait_before_timeout).until(EC.element_to_be_clickable((By.XPATH, create_button_path)))
+                self.find_element(By.XPATH, create_button_path).click()
+
+                WebDriverWait(self, self.wait_before_timeout).until(lambda driver: len(driver.window_handles) > 1)
+                secondary_handles = [handle for handle in self.window_handles
+                    if handle != self.main_window_handle]
+                if not secondary_handles:
+                    raise NoSuchWindowException("Create notification popup did not open")
+
+                self.switch_to.window(secondary_handles[-1])
+                WebDriverWait(self, self.wait_before_timeout).until(
+                    EC.element_to_be_clickable((By.XPATH, submit_button_path))
+                )
+                self.find_element(By.XPATH, submit_button_path).click()
+                self.switch_to.window(self.main_window_handle)
+                return
+            except (TimeoutException, NoSuchElementException, NoSuchWindowException) as e:
+                print(f"create_notification attempt {i} failed: {e}")
+                sleep(1)
             except StaleElementReferenceException:
                 print(f"StaleElementReferenceException for create_notification, trying again... retry_number: {i}")
-            except NoSuchElementException:
-                print(f"No create_notification found, retry_number: {i}")
+                sleep(1)
             except Exception as e:
                 print(f"{e} has occured for create_notification, retry_number: {i}")
+                sleep(1)
+        print("create_notification: failed after retries")
 
     def send_bad_address_email(self):
         """Email the COVID Admin the list of patients with incomplete addresses."""
@@ -975,6 +973,29 @@ class Audrey(NBSdriver):
             self.go_to_home()
             sleep(1200)
             self.go_to_home()
+    
 
+    def SendEmailToStartAudrey(self):
+        body = f"""
+    Hello,
+
+    The Audrey bot has started running.
+
+    Start Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+
+    The bot is now ready to begin processing cases.
+
+    Regards,
+    NBS Bot
+    """
+
+        self.send_smtp_email(
+            "disease.reporting@maine.gov",
+            "REPORT: NBSbot (Audrey Notification) AKA Audrey",
+            body,
+            "Audrey bot started running"
+        )
+
+        print("Sent startup email for Audrey bot.")
 if __name__ == "__main__":
     NBS = Audrey(production=True)

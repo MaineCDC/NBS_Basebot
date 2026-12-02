@@ -39,7 +39,7 @@ class ILIOutbreak(NBSdriver):
     def StandardChecks(self):
         """ A method to conduct checks that must be done on all cases regardless of investigator. """
         self.Reset()
-        #self.initial_name = self.patient_name
+        self.initial_name = self.patient_name
         # Check Facility Tab
         self.OutbreakNameInfo()
         self.OutbreakReportingAddress()
@@ -238,7 +238,7 @@ class ILIOutbreak(NBSdriver):
         self.ili_assign_email = False
         self.ili_assign_email_id = []
         self.valid_affected_population_types = ['Staff','staff','Students','students']
-        self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
+        # self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
         if (self.outbreak_reporting_facility == 'School (K-12) or Daycare'):
             if self.current_case_status == 'Confirmed':
                 if self.affected_population_type_list not in self.valid_affected_population_types:
@@ -276,6 +276,8 @@ class ILIOutbreak(NBSdriver):
                             self.issues.append('incorrect case classification cannot be Not a Case.')
                             
         elif self.outbreak_reporting_facility == 'Acute Care / Nosocomial':
+            if self.current_case_status == 'Probable':
+                self.issues.append('Probable case status is not allowed for Acute Care / Nosocomial outbreaks.')
             if len(self.affected_population) > 1:
                 self.ili_assign_email = True
                 self.ili_assign_email_id.append(inv_id)
@@ -288,6 +290,7 @@ class ILIOutbreak(NBSdriver):
                     if self.current_case_status == 'Confirmed':
                         pass
                 elif self.count != 0 and self.case2 == 3:
+                    self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
                     if self.time_difference > 3:
                         self.issues.append(f'for confirmed case status if lab-confirmed influenza is 3, should be within 72 hours of each other.')
                     elif self.time_difference <= 3:
@@ -296,18 +299,24 @@ class ILIOutbreak(NBSdriver):
                 elif self.count == 0 or self.case2 < 3:
                     if self.current_case_status != 'Not a Case':
                         self.issues.append(f'incorrect case classification for acute care / nosocomial outbreak - it should be Not a Case.')
+                    
                     elif self.current_case_status == 'Not a Case':
                         pass
                         
         elif self.outbreak_reporting_facility == 'College / University / Boarding School':
             if len(self.affected_population) == 1:
                 if int(row_df['Lab-confirmed influenza']) > 3:
+                    if self.current_case_status != 'Confirmed':
+                        self.issues.append(f'if lab-confirmed influenza cases are 3 or more  - it should be confirmed case status.')
                     pass
                 elif int(row_df['Lab-confirmed influenza']) == 3:
+                    self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
                     if self.time_difference > 3:
-                        self.issues.append(f'for confirmed case status if lab-confirmed influenza is 3, should be within 72 hours of each other.')
+                        if self.current_case_status != 'Not a Case':
+                            self.issues.append(f'for confirmed case status if lab-confirmed influenza is 3, should be within 72 hours of each other.')
                 elif int(row_df['Lab-confirmed influenza']) < 3:
-                    self.issues.append(f'if lab-confirmed influenza cases are less than 3 - it should be Not a Case.')
+                    if self.current_case_status != 'Not a Case':
+                        self.issues.append(f'if lab-confirmed influenza cases are less than 3 - it should be Not a Case.')
             if len(self.affected_population) > 1:
                 for i in range(len(self.affected_population)):
                     if self.count > 3:
@@ -316,8 +325,10 @@ class ILIOutbreak(NBSdriver):
                         if self.current_case_status == 'Confirmed':
                             pass
                     elif self.count == 3:
+                        self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
                         if self.time_difference > 3:
-                            self.issues.append(f'for confirmed case status if lab-confirmed influenza is 3, should be within 72 hours of each other.')
+                            if self.current_case_status != 'Not a Case':
+                                self.issues.append(f'for confirmed case status if lab-confirmed influenza is 3, should be within 72 hours of each other.')
                         elif self.time_difference <= 3:
                             if self.current_case_status != 'Confirmed':
                                 self.issues.append(f'if lab-confirmed influenza cases are 3 within 72 hours of each other - it should be confirmed case status.')
@@ -347,14 +358,27 @@ class ILIOutbreak(NBSdriver):
         elif self.outbreak_reporting_facility == 'Restaurant':
             if self.current_case_status != 'Not a Case':
                 self.issues.append(f'Restaurant outbreaks should be classified as Not a Case.')
-                
-        elif self.outbreak_reporting_facility == 'Summer Camp':
-            if self.count >=1:
+         
+             
+        if self.outbreak_reporting_facility == 'Summer Camp': # 1 lab confirmed is required and sum of ili and lab confirmed >=2 , if count is = 2 then check for 72 
+            if self.current_case_status == 'Probable':
+                self.issues.append('Probable case status is not allowed for Summer Camp outbreaks.')
+            if self.count >=1 and self.case2 > 2:
                 if self.current_case_status == 'Confirmed':
                     pass
-                elif self.current_case_status != 'Confirmed':
-                    self.issues.append(f'if lab-confirmed influenza cases are at least 1 - it should be confirmed case status.')
-            elif self.count < 1:
+                if self.current_case_status != 'Confirmed':
+                    self.issues.append('if lab-confirmed influenza cases are at least 1 and total cases of ILI (lab-confirmed and no lab) are greater than 2 - it should be confirmed case status.')
+            if self.count >=1 and self.case2 == 2:
+                self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
+                if self.time_difference > 3:
+                    if self.current_case_status != 'Not a Case':
+                        self.issues.append('for confirmed case status if lab-confirmed influenza is 1 and total cases of ILI (lab-confirmed and no lab) are 2, should be within 72 hours of each other.')
+                elif self.time_difference <= 3:
+                    if self.current_case_status != 'Confirmed':
+                        self.issues.append('if lab-confirmed influenza cases are 1 and total cases of ILI (lab-confirmed and no lab) are 2 within 72 hours of each other - it should be confirmed case status.')
+                # elif self.current_case_status != 'Confirmed':
+                #     self.issues.append(f'if lab-confirmed influenza cases are at least 1 - it should be confirmed case status.')
+            elif self.count < 1 or self.case2 < 2:
                 if self.current_case_status != 'Not a Case':
                     self.issues.append(f'if lab-confirmed influenza cases are less than 1 - it should be Not a Case.')
             
@@ -370,11 +394,12 @@ class ILIOutbreak(NBSdriver):
                             pass
                     elif int(row_df['Lab-confirmed influenza']) == 0:
                         self.issues.append('At least 1 lab-confirmed influenza cases are required for confirmed status.')
-                    elif int(row_df['Lab-confirmed influenza']) == 1 and int(row_df['Population with ILI (no lab)']) >= 0:
+                    elif int(row_df['Lab-confirmed influenza']) == 1 and int(row_df['Population with ILI (no lab)']) == 0: #>=
                         self.issues.append('At least 2 total cases of ILI (lab-confirmed and no lab) are required for confirmed status if only 1 lab-confirmed influenza case.')
                     #elif int(row_df['Lab-confirmed influenza']) < 2:
                         #self.issues.append('At least 2 lab-confirmed influenza cases are required for confirmed status.')
                     elif int(row_df['Lab-confirmed influenza']) == 2 or (int(row_df['Lab-confirmed influenza']) == 1 and int(row_df['Population with ILI (no lab)']) ==1):
+                        self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
                         if self.time_difference > 3:
                             #if self.current_case_status == 'Confirmed':
                                 #self.issues.append('Does not meet  72 hour criteria.')
@@ -389,7 +414,7 @@ class ILIOutbreak(NBSdriver):
                 if self.current_case_status == 'Probable':
                     if not int(row_df['Population with ILI (no lab)']):    
                         self.issues.append('Probable status requires at least 2 ILI (no lab) cases.')
-                    elif int(row_df['Population with ILI (no lab)']) >= 2 and not int(row_df['Lab-confirmed influenza']):
+                    elif int(row_df['Population with ILI (no lab)']) > 2 and not int(row_df['Lab-confirmed influenza']):
                         pass
                     elif int(row_df['Population with ILI (no lab)']) >= 2 and int(row_df['Lab-confirmed influenza']) == 1:
                         self.issues.append('incorrect case classification.')

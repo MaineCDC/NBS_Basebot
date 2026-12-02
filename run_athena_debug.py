@@ -13,12 +13,12 @@ from athena_files.athena_bot import start_athena
 
 def main():
     username = input('SOM username (first_name.last_name): ').strip()
-    passcode = input('RSA passcode: ').strip()
+    password = input('RSA password: ').strip()
     launch_chrome()
     login_complete = Event()
     # Bypass @error_handle so tracebacks surface instead of being logged+swallowed.
     target = getattr(start_athena, "__wrapped__", start_athena)
-    target(username, passcode, login_complete, False)
+    target(username, password, login_complete, False)
 
 
 if __name__ == '__main__':

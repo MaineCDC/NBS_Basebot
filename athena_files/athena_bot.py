@@ -10,13 +10,13 @@ def generator():
         yield
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 @error_handle
-def start_athena(username, passcode, login_complete: Event = None, is_logged_in=False):
+def start_athena(username, password, login_complete: Event = None, is_logged_in=False):
     from .athena import Athena
 
     from bot_env import is_production, target_site_label
     print(f"[athena] target site: {target_site_label('athena')}")
     NBS = Athena(production=is_production('athena'))
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
     NBS.log_in(is_logged_in)
     if login_complete is not None:
         login_complete.set()
@@ -29,7 +29,7 @@ def start_athena(username, passcode, login_complete: Event = None, is_logged_in=
     # otherwise has NO iteration cap and would spin indefinitely on it.
     skipped_names = set()
     # Backstop so a stuck case can't loop forever (athena previously had no cap).
-    limit = int(os.getenv("MAX_CASES_PER_PASS", "500"))
+    limit = int(os.getenv("MAX_CASES_PER_PASS", "500000"))
     # Athena previously had NO exception handling around the loop body (the
     # try/except was commented out), so any per-case error ended the whole pass.
     # Count consecutive errors so a transient failure is retried but a persistently
@@ -83,10 +83,23 @@ def start_athena(username, passcode, login_complete: Event = None, is_logged_in=
                     NBS.CaseInvestigatorReview()
 
                 actioned = False
-                if not NBS.issues:
-                    NBS.ApproveNotification()
-                    actioned = True
                 NBS.ReturnApprovalQueue()
+                if not NBS.issues:
+                    
+                    
+                    NBS.SortApprovalQueue()
+                    if NBS.queue_loaded:
+                        NBS.queue_loaded = None
+                        continue
+                    NBS.CheckFirstCase()
+                    NBS.final_name = NBS.patient_name
+                    if NBS.final_name == NBS.initial_name:
+                        NBS.ApproveNotification()
+                        actioned = True
+                    elif NBS.final_name != NBS.initial_name:
+                        print('Case at top of queue changed. No action was taken on the reviewed case.')
+                        NBS.num_fail += 1
+                
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
@@ -129,10 +142,10 @@ def start_athena(username, passcode, login_complete: Event = None, is_logged_in=
             consecutive_errors += 1
             if NBS.initial_name:
                 skipped_names.add(NBS.initial_name)
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"[athena] queue recovery after exception failed: {recover_err}")
             if consecutive_errors >= max_consecutive_errors:
                 print(f"[athena] {consecutive_errors} consecutive errors; queue appears "
                       f"empty/unstable. Ending pass.")

@@ -34,14 +34,14 @@ reason = []
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
 @error_handle
-def start_Gonorrhea(username, passcode, login_complete=None, is_logged_in=False):
+def start_Gonorrhea(username, password, login_complete=None, is_logged_in=False):
     from .Gonorrhea import Gonorrhea
     load_dotenv()
     from bot_env import is_production, target_site_label
     print(f"[Gonorrhea] target site: {target_site_label('Gonorrhea')}")
     NBS = Gonorrhea(production=is_production('Gonorrhea'))
 
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
     NBS.log_in(is_logged_in)
     if login_complete is not None:
         login_complete.set()
@@ -77,8 +77,10 @@ def start_Gonorrhea(username, passcode, login_complete=None, is_logged_in=False)
         # Incremental save: snapshot every save_every iterations so a hard kill
         # loses at most that batch, not the whole pass.
         if loop.n and loop.n % save_every == 0 and reviewed_ids:
-            NBS.save_and_print_results("Gonorrhea",
-                {'Inv ID': reviewed_ids, 'Action': what_do, 'Reason': reason}, "final")
+            NBS.safe_save_excel(
+                pd.DataFrame({'Inv ID': reviewed_ids, 'Action': what_do, 'Reason': reason}),
+                f"Gonorrhea_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx",
+            )
         try:
             #Sort review queue so that only strep investigations are listed
             paths = {
@@ -218,10 +220,10 @@ def start_Gonorrhea(username, passcode, login_complete=None, is_logged_in=False)
             if NBS.initial_name:
                 skipped_names.add(NBS.initial_name)
             n += 1
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"[Gonorrhea] queue recovery after exception failed: {recover_err}")
             # Stop spinning once the queue is empty/unstable (stale reads land here).
             if consecutive_errors >= max_consecutive_errors:
                 print("Queue appears empty/unstable after consecutive errors; ending run.")
@@ -232,11 +234,12 @@ def start_Gonorrhea(username, passcode, login_complete=None, is_logged_in=False)
         #     #NBS.send_smtp_email(NBS.covid_informatics_list, 'ERROR REPORT: NBSbot(Group A Strep Notification Review) AKA Athena', tb, 'error email')
             
     print("ending, printing, saving")
-    NBS.save_and_print_results("Gonorrhea",
+    bot_act = pd.DataFrame(
         {'Inv ID': reviewed_ids,
         'Action': what_do,
         'Reason': reason
-        }, "final")
+        })
+    NBS.safe_save_excel(bot_act, f"Gonorrhea_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx")
 
     # body = "The list of Group A Strep notifications that need to be manually reviewed are in the attached spreadsheet."
     

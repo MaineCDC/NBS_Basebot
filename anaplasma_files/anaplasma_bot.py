@@ -49,7 +49,8 @@ def log_skip(inv_id, reason):
 
 
 @error_handle
-def start_anaplasma(username, passcode, login_complete: Event = None, is_logged_in=False):
+def start_anaplasma(username, password, login_complete: Event = None, is_logged_in=False):
+#def start_anaplasma(login_complete: Event = None, is_logged_in=False):
     
     from .anaplasma import Anaplasma
     
@@ -89,13 +90,16 @@ def start_anaplasma(username, passcode, login_complete: Event = None, is_logged_
     print(f"[anaplasma] target site: {target_site_label('anaplasma')}")
     NBS = Anaplasma(production=is_production('anaplasma'))
     print(f"[anaplasma] Anaplasma object created")
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
     print(f"[anaplasma] Credentials set")
     print(f"[anaplasma] About to login (is_logged_in={is_logged_in})...")
     NBS.log_in(is_logged_in)
-    print(f"[anaplasma] Login complete, setting event...")
-    login_complete.set()
-    print(f"[anaplasma] Login event set. Now navigating to approval queue...")
+    if login_complete is not None:
+            login_complete.set()
+    # NBS.log_in(is_logged_in)
+    # print(f"[anaplasma] Login complete, setting event...")
+    # login_complete.set()
+    # print(f"[anaplasma] Login event set. Now navigating to approval queue...")
     NBS.GoToApprovalQueue()
     print(f"[anaplasma] Successfully navigated to approval queue!")
     
@@ -286,6 +290,7 @@ def start_anaplasma(username, passcode, login_complete: Event = None, is_logged_
                 # it was not, the case stays in the queue at row `n`, so we must
                 # advance past it instead of re-reading the same row forever.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues or "Out of state - should be Not a Case." in NBS.issues:
                     reviewed_ids.append(inv_id)
                     what_do.append("Approve Notification")
@@ -295,8 +300,19 @@ def start_anaplasma(username, passcode, login_complete: Event = None, is_logged_
                     all_what_do.append(what_do[-1])
                     all_reason.append(reason[-1])
                     all_epi.append(epi[-1])
-
-                    NBS.ApproveNotification()
+                    NBS.SortQueue(paths)
+                    if NBS.queue_loaded:
+                        NBS.queue_loaded = None
+                        continue
+                    NBS.CheckFirstCase()
+                    NBS.final_name = NBS.patient_name
+                    if NBS.final_name == NBS.initial_name:
+                        NBS.ApproveNotification()
+                        actioned = True
+                    elif NBS.final_name != NBS.initial_name:
+                        print('Case at top of queue changed. No action was taken on the reviewed case.')
+                        NBS.num_fail += 1
+                    
                     actioned = True
                     if "Out of state - should be Not a Case." not in NBS.issues:
                         NBS.SendAnaplasmaEmail("Out of state - should be Not a Case.", inv_id)
@@ -304,7 +320,7 @@ def start_anaplasma(username, passcode, login_complete: Event = None, is_logged_
                         NBS.SendAnaplasmaEmail("Hey, please don't change anything at all and just click CN", inv_id)
                     print("current run approved", "current_iteration:", loop.n)
 
-                NBS.ReturnApprovalQueue()
+                
                 print("returning to approval queue..", "ending_iteration:", loop.n)
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None

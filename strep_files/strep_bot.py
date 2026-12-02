@@ -31,7 +31,7 @@ is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
 
 @error_handle
-def start_strep(username, passcode, login_complete=None, is_logged_in=False):
+def start_strep(username, password, login_complete=None, is_logged_in=False):
 
     from .strep import Strep
 
@@ -49,7 +49,7 @@ def start_strep(username, passcode, login_complete=None, is_logged_in=False):
     else:
         print("Development Environment")
         
-    NBS.set_credentials(username, passcode)
+    NBS.set_credentials(username, password)
     NBS.log_in(is_logged_in)
     if login_complete is not None:
         login_complete.set()
@@ -83,8 +83,10 @@ def start_strep(username, passcode, login_complete=None, is_logged_in=False):
         # Incremental save: snapshot every save_every iterations so a hard kill
         # loses at most that batch, not the whole pass.
         if loop.n and loop.n % save_every == 0 and reviewed_ids:
-            NBS.save_and_print_results("Strep",
-                {'Inv ID': reviewed_ids, 'Action': what_do, 'Reason': reason}, "final")
+            NBS.safe_save_excel(
+                pd.DataFrame({'Inv ID': reviewed_ids, 'Action': what_do, 'Reason': reason}),
+                f"saved/strep/Strep_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx",
+            )
         try:
             #Sort review queue so that only strep investigations are listed
             paths = {
@@ -131,15 +133,28 @@ def start_strep(username, passcode, login_complete=None, is_logged_in=False):
                 # Track whether the case actually left the queue. If it did NOT,
                 # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     reviewed_ids.append(inv_id)
                     what_do.append("Approved Notification")
                     reason.append('No issues found.')
                     print("Approved Notification")
-                    NBS.ApproveNotification()
+                    
+                    NBS.SortApprovalQueue()
+                    if NBS.queue_loaded:
+                        NBS.queue_loaded = None
+                        continue
+                    NBS.CheckFirstCase()
+                    NBS.final_name = NBS.patient_name
+                    if NBS.final_name == NBS.initial_name:
+                        NBS.ApproveNotification()
+                        actioned = True
+                    elif NBS.final_name != NBS.initial_name:
+                        print('Case at top of queue changed. No action was taken on the reviewed case.')
+                        NBS.num_fail += 1
                     actioned = True
                     #NBS.SendStrepEmail("Hey, please don't change anything at all and just click CN", inv_id)
-                NBS.ReturnApprovalQueue()
+                
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
@@ -208,10 +223,10 @@ def start_strep(username, passcode, login_complete=None, is_logged_in=False):
             if NBS.initial_name:
                 skipped_names.add(NBS.initial_name)
             n += 1
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"[strep] queue recovery after exception failed: {recover_err}")
             # Stop spinning once the queue is empty/unstable (stale reads land here).
             if consecutive_errors >= max_consecutive_errors:
                 print("Queue appears empty/unstable after consecutive errors; ending run.")
@@ -226,11 +241,12 @@ def start_strep(username, passcode, login_complete=None, is_logged_in=False):
     #NBS.CreateExcelSheet()
     
     print("ending, printing, saving")
-    NBS.save_and_print_results("Strep",
+    bot_act = pd.DataFrame(
         {'Inv ID': reviewed_ids,
         'Action': what_do,
         'Reason': reason
-        }, "final")
+        })
+    NBS.safe_save_excel(bot_act, f"saved/strep/Strep_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx")
     print("Excel sheet created")
 
     '''completion_message = (

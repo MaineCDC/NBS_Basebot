@@ -37,13 +37,16 @@ is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
 # ['CAS11048177ME01', 'CAS11048461ME01'] ['acute, not convalescent. Confirmation method is missing', 'acute, not convalescent.']
 @error_handle
-def start_giardia(username, passcode, login_complete: Event=None, is_logged_in=False):
+def start_giardia(username, password, login_complete: Event=None, is_logged_in=False):
     
     from .giardia import Giardia
     
 
     load_dotenv()
-
+    dry_run = os.getenv("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+    if dry_run:
+        print("[Giardia] DRY-RUN enabled: no approvals, rejections, or emails will be sent.")
+    
     # Environment is driven by .env (ENVIRONMENT=development -> test site).
     # Computed here, after load_dotenv(), so it reflects .env rather than only a
     # shell variable. Defaults to production when ENVIRONMENT is unset.
@@ -51,11 +54,18 @@ def start_giardia(username, passcode, login_complete: Event=None, is_logged_in=F
     from bot_env import is_production, target_site_label
     print(f"[giardia] target site: {target_site_label('giardia')}")
     NBS = Giardia(production=is_production('giardia'))
-    NBS.set_credentials(username, passcode)
+    print(f"[giardia] Giardia object created")
+    NBS.set_credentials(username, password)
+    print(f"[giardia] Credentials set")
+    print(f"[giardia] About to login (is_logged_in={is_logged_in})...")
     NBS.log_in(is_logged_in)
-    login_complete.set()
+    print(f"[giardia] Login complete, setting event...")
+    if login_complete:
+        login_complete.set()
+    print(f"[giardia] Login event set. Now navigating to approval queue...")
     # NBS.log_in_v2()
     NBS.GoToApprovalQueue()
+    print(f"[giardia] Successfully navigated to approval queue!")
 
     patients_to_skip = set()
     error_list = []
@@ -163,19 +173,29 @@ def start_giardia(username, passcode, login_complete: Event=None, is_logged_in=F
                     continue
                 
                 NBS.StandardChecks()
+                print(f"[Giardia] inv_id={inv_id} issues={NBS.issues}")
+
                 print("finished running standard checks", "current_iteration:", loop.n)
-                
+                actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     reviewed_ids.append(inv_id)
                     what_do.append("Approve Notification")
                     reason.append("Approved")
                     print("approved", "current_iteration:", loop.n)
-                    NBS.ApproveNotification()
+                    if not dry_run:
+
+                        NBS.ApproveNotification()
+                        actioned = True
+                        print(f"Approved notification for {inv_id}")
+                    else:
+                        print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
+                                        
                     # NBS.SendGiardiaEmail("Hey, please don't change anything at all and just click CN", inv_id)
                     # NBS.ReturnApprovalQueue()
                     # print("returning to approval queue..", "current_iteration:", loop.n)
 
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 print("returning to approval queue..", "ending_iteration:", loop.n)
 
                 if NBS.queue_loaded:
@@ -255,10 +275,10 @@ def start_giardia(username, passcode, login_complete: Event=None, is_logged_in=F
             # every case behind it (and a broken page doesn't cascade into more
             # errors). Forward progress is what keeps the pass from spinning.
             n += 1
-            # Repeated errors on a page mean it's likely wedged; after the 2nd
-            # consecutive error this bounces through Home before reloading the
-            # queue so the current case can be re-filtered from a clean page.
-            NBS.RecoverQueueAfterError()
+            try:
+                NBS.GoToApprovalQueue()
+            except Exception as recover_err:
+                print(f"queue recovery after exception failed: {recover_err}")
     
     if len(reviewed_ids) > 0:
         print("ending, printing, saving", "current_iteration:", loop.n, reviewed_ids, reason)
