@@ -120,6 +120,7 @@ def start_ILIOutbreak(username, password, login_complete=None, is_logged_in=Fals
                 # Track whether the case actually left the queue. If it did NOT,
                 # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     NBS.reviewed_ids.append(inv_id)
                     what_do.append("Approved Notification")
@@ -127,7 +128,7 @@ def start_ILIOutbreak(username, password, login_complete=None, is_logged_in=Fals
                     print("Approved Notification")
                     NBS.ApproveNotification()
                     actioned = True
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue

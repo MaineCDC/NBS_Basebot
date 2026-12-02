@@ -126,3 +126,259 @@ Stacktrace:
 2026-08-13 10:22:46  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
 2026-08-14 09:01:54  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
 2026-08-14 09:11:27  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-20 08:52:53  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-08-20 08:58:58  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-21 09:37:52  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-08-21 09:42:58  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-24 13:14:49  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-08-24 13:24:59  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-24 13:30:48  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-08-24 13:32:34  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-25 10:50:48  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-08-25 10:56:58  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-26 10:45:03  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-08-26 10:49:05  CAS11083031ME01 - RejectNotification failed: Message: no such element: Unable to locate element: {"method":"xpath","selector":"//*[@id="rejectComments"]"}
+  (Session info: chrome=151.0.7922.174); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception
+Stacktrace:
+	chromedriver!GetHandleVerifier [0x7ff735acabb5+151b5]
+	chromedriver!GetHandleVerifier [0x7ff735acac10+15210]
+	chromedriver!(No symbol) [0x7ff7355f5d6d]
+	chromedriver!(No symbol) [0x7ff735651289]
+	chromedriver!(No symbol) [0x7ff73565158c]
+	chromedriver!(No symbol) [0x7ff7356a2027]
+	chromedriver!(No symbol) [0x7ff73569ec0b]
+	chromedriver!(No symbol) [0x7ff7356437cc]
+	chromedriver!(No symbol) [0x7ff7356446f3]
+	chromedriver!GetHandleVerifier [0x7ff7360eb79b+635d9b]
+	chromedriver!GetHandleVerifier [0x7ff7360e5ac6+6300c6]
+	chromedriver!GetHandleVerifier [0x7ff73610bcee+6562ee]
+	chromedriver!GetHandleVerifier [0x7ff735ae8ffe+335fe]
+	chromedriver!GetHandleVerifier [0x7ff735af147c+3ba7c]
+	chromedriver!GetHandleVerifier [0x7ff735ad4d64+1f364]
+	chromedriver!GetHandleVerifier [0x7ff735ad4ef4+1f4f4]
+	chromedriver!GetHandleVerifier [0x7ff735ab7d97+2397]
+	KERNEL32!BaseThreadInitThunk [0x7ffe4c80ccb7+17]
+	ntdll!RtlUserThreadStart [0x7ffe4ddcad6c+2c]
+; advanced past case to avoid a re-review loop. Issues: 'did the patient die' should not be blank | -nbsbot 08/26/2026, 10:49:05
+2026-08-26 10:55:08  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-08-26 11:12:38  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-26 11:18:48  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-08-26 11:28:36  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-26 11:34:45  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-08-26 11:36:44  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-27 10:01:46  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-08-27 10:13:31  === RUN END === - reviewed 12 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-27 10:19:23  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-08-27 10:20:20  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-08-28 09:04:55  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-08-28 09:10:40  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-01 10:24:49  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-09-01 10:42:51  === RUN END === - reviewed 12 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-02 11:00:47  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-09-02 11:11:40  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-03 12:48:34  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-09-03 12:58:50  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-04 08:48:31  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-04 08:51:57  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-08 10:43:06  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-09-08 10:59:39  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-08 11:07:26  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-09-08 11:14:58  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-08 11:20:50  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-08 11:23:29  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-09 11:38:08  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-09-09 12:04:53  CAS11098100ME01 - RejectNotification failed: Message: no such element: Unable to locate element: {"method":"xpath","selector":"//*[@id="rejectComments"]"}
+  (Session info: chrome=152.0.7977.76); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception
+Stacktrace:
+	chromedriver!GetHandleVerifier [0x7ff7258de035+5745]
+	chromedriver!(No symbol) [0x7ff725806a90]
+	chromedriver!(No symbol) [0x7ff725635d7d]
+	chromedriver!(No symbol) [0x7ff7256909ea]
+	chromedriver!(No symbol) [0x7ff725690cfc]
+	chromedriver!(No symbol) [0x7ff7256e18f7]
+	chromedriver!(No symbol) [0x7ff7256de502]
+	chromedriver!(No symbol) [0x7ff725682e4b]
+	chromedriver!(No symbol) [0x7ff725683d83]
+	chromedriver!GetHandleVerifier [0x7ff725cf2f8b+41a69b]
+	chromedriver!GetHandleVerifier [0x7ff725d20132+447842]
+	chromedriver!GetHandleVerifier [0x7ff725d13e7e+43b58e]
+	chromedriver!GetHandleVerifier [0x7ff7259d3f5e+fb66e]
+	chromedriver!(No symbol) [0x7ff72581419c]
+	chromedriver!(No symbol) [0x7ff72580fdd4]
+	chromedriver!(No symbol) [0x7ff72580ff64]
+	chromedriver!(No symbol) [0x7ff7257fa91c]
+	KERNEL32!BaseThreadInitThunk [0x7ffa5737ccb7+17]
+	ntdll!RtlUserThreadStart [0x7ffa58cead6c+2c]
+; advanced past case to avoid a re-review loop. Issues: Country is blank. | County and jurisdiction mismatch. | -nbsbot 09/09/2026, 12:04:53
+2026-09-09 12:06:38  === RUN END === - reviewed 9 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-10 08:48:12  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-10 08:53:03  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-11 12:45:56  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-09-11 12:47:43  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-15 21:15:57  === RUN START === - mode=RECORD-ONLY; 2 Babesia case(s) in queue
+2026-09-15 21:16:49  CAS11025000ME01 - [RECORD-ONLY] WOULD REJECT. Issues: Specimen collection dates do not match dates on lab. Investigator is blank. Case Status is listed as Confirmed but either Confirmatory Lab Work or Symptoms are missing.
+2026-09-15 21:17:40  CAS11025001ME01 - [RECORD-ONLY] WOULD REJECT. Issues: County is blank. Ethnicity is blank. Race is blank. Specimen collection dates do not match dates on lab. Investigator is blank. Report date cannot be after investigation start date. Earliest county report date should be 2026-05-29 Earliest report to county date cannot be after investigation start date Earliest state report date should be 2026-05-29 Earliest report to state date cannot be after investigation start date. IgG immunoblot was marked as Yes Babesia Species is blank. Date Specimen Collected cannot be before Illness Onset Date. Illness End Date cannot be before Illness Onset Date. Admission date is missing. Patient died from illness but 'is the patient deceased' is not 'Yes' Date of death is blank when "Did the patient die from this illness?" is yes. Pregnancy Due Date is blank. Immunocompromised Condition is blank. Donated blood in last 12 months is blank. Confirmation date cannot be prior to report date. Confirmation date cannot be before investigation start date. Date closed cannot be before investigation start date.
+2026-09-15 21:47:01  === RUN START === - mode=RECORD-ONLY; 2 Babesia case(s) in queue
+2026-09-15 21:51:15  CAS11025000ME01 - [RECORD-ONLY] WOULD REJECT. Issues: Specimen collection dates do not match dates on lab. Investigator is blank. Case Status is listed as Confirmed but either Confirmatory Lab Work or Symptoms are missing.
+2026-09-15 21:53:24  CAS11025000ME01 - [RECORD-ONLY] WOULD REJECT. Issues: Specimen collection dates do not match dates on lab. Investigator is blank. Case Status is listed as Confirmed but either Confirmatory Lab Work or Symptoms are missing.
+2026-09-15 22:11:07  === RUN START === - mode=LIVE; cap=2; 2 Babesia case(s) in queue
+2026-09-15 22:13:01  === RUN END === - no cases reviewed this run
+2026-09-16 10:31:41  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-09-16 10:35:03  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-16 10:40:55  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-09-16 10:42:37  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-17 10:37:07  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-09-17 10:55:10  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-17 11:08:33  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-09-17 11:16:46  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-18 08:53:20  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-09-18 09:03:06  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-21 12:37:11  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-09-21 12:46:48  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-21 12:52:39  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-09-21 12:54:20  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-22 10:12:15  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-09-22 10:19:07  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-23 10:50:09  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-23 10:55:04  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-24 08:42:13  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-09-24 08:45:33  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-25 10:57:24  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-25 11:02:28  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-28 10:45:04  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-09-28 10:48:31  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-29 11:59:47  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-09-29 12:02:37  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-09-30 10:12:31  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-09-30 10:17:25  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-01 09:44:08  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-10-01 09:55:14  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-02 10:15:41  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-02 10:20:52  === RUN END === - no cases reviewed this run
+2026-10-02 10:29:01  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-02 10:51:55  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-02 11:06:44  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-10-02 11:20:36  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-02 11:35:03  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-10-02 11:39:17  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-05 12:02:27  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-10-05 12:05:50  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-06 10:53:18  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-10-06 11:01:51  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-07 11:05:26  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-10-07 11:12:20  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-07 11:29:14  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-10-07 11:32:16  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-08 11:35:19  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-10-08 11:44:29  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-09 08:55:37  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-10-09 09:02:10  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-13 10:43:22  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-13 10:53:01  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-13 11:01:02  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-10-13 11:02:46  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-14 11:45:49  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-10-14 12:04:46  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-15 09:48:22  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-15 10:01:49  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-16 09:27:25  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-10-16 09:35:42  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-16 11:21:45  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-10-16 11:26:08  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-10-16 11:33:49  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-19 11:44:03  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-19 11:55:48  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-20 11:46:08  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-10-20 11:51:21  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-20 12:02:32  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-10-20 12:07:54  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-21 11:08:30  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-10-21 11:18:59  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-22 08:51:43  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-10-22 08:59:54  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-23 08:26:48  === RUN START === - mode=LIVE; cap=2; 2 Anaplasma case(s) in queue
+2026-10-23 08:30:09  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-26 11:13:24  === RUN START === - mode=LIVE; cap=8; 8 Anaplasma case(s) in queue
+2026-10-26 11:29:35  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-27 09:53:05  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-10-27 10:10:05  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-27 12:55:10  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-10-27 13:26:05  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-28 10:02:46  === RUN START === - mode=LIVE; cap=5; 5 Anaplasma case(s) in queue
+2026-10-28 10:11:05  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-28 18:48:40  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-10-28 19:00:48  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-29 09:31:46  === RUN START === - mode=LIVE; cap=1; 1 Anaplasma case(s) in queue
+2026-10-29 09:36:09  === RUN END === - reviewed 1 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-10-30 13:05:50  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-10-30 13:11:07  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-02 11:25:53  === RUN START === - mode=LIVE; cap=6; 6 Anaplasma case(s) in queue
+2026-11-02 11:39:12  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-03 11:17:31  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-11-03 11:34:36  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-05 11:03:40  === RUN START === - mode=LIVE; cap=15; 15 Anaplasma case(s) in queue
+2026-11-05 11:28:05  === RUN END === - reviewed 15 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-06 13:40:55  === RUN START === - mode=LIVE; cap=10; 10 Anaplasma case(s) in queue
+2026-11-06 13:57:06  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-09 12:11:28  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-11-09 12:22:13  === RUN END === - reviewed 5 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-09 12:32:15  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-11-09 12:45:14  === RUN END === - reviewed 2 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-12 09:39:57  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-12 10:19:54  === RUN END === - reviewed 10 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-13 09:06:31  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-13 09:34:26  === RUN END === - reviewed 18 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-13 09:48:10  === RUN START === - mode=LIVE; cap=4; 4 Anaplasma case(s) in queue
+2026-11-13 09:54:26  === RUN END === - reviewed 4 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-16 12:14:05  === RUN START === - mode=LIVE; cap=22; 22 Anaplasma case(s) in queue
+2026-11-16 12:39:47  CAS11161047ME01 - Queue top changed after re-sort (expected 'DUMOND, JOSHUA', saw 'Hess, John'); advanced past case without acting to avoid acting on the wrong case. Issues: Performing laboratory is blank. | Case rejected: Physician visit date is missing despite seeing physician. 
+2026-11-16 12:57:43  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-11-16 13:26:47  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-16 14:41:26  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-11-16 14:58:48  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-17 12:19:05  === RUN START === - mode=LIVE; cap=3; 3 Anaplasma case(s) in queue
+2026-11-17 12:23:55  === RUN END === - reviewed 3 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-18 12:08:13  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-11-18 12:17:27  === RUN END === - no cases reviewed this run
+2026-11-19 10:44:00  === RUN START === - mode=LIVE; cap=27; 27 Anaplasma case(s) in queue
+2026-11-19 11:02:44  === RUN END === - no cases reviewed this run
+2026-11-20 09:34:25  === RUN START === - mode=LIVE; cap=28; 28 Anaplasma case(s) in queue
+2026-11-20 09:52:53  === RUN END === - no cases reviewed this run
+2026-11-20 10:19:01  === RUN START === - mode=LIVE; cap=29; 29 Anaplasma case(s) in queue
+2026-11-20 11:03:49  === RUN START === - mode=LIVE; cap=33; 33 Anaplasma case(s) in queue
+2026-11-20 11:07:59  === RUN START === - mode=LIVE; cap=33; 33 Anaplasma case(s) in queue
+2026-11-20 12:01:57  CAS11165025ME01 - Queue top changed after re-sort (expected 'STACKPOLE, JANE', saw 'Theriault, Gary'); advanced past case without acting to avoid acting on the wrong case. Issues: Report date does not match any recieved date. | Earliest county report date should be 2026-11-14 | Earliest state report date should be 2026-11-14
+2026-11-20 12:08:12  === RUN END === - reviewed 31 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-20 12:14:04  === RUN START === - mode=LIVE; cap=20; 20 Anaplasma case(s) in queue
+2026-11-20 12:45:18  === RUN END === - reviewed 20 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-23 11:23:38  === RUN START === - mode=LIVE; cap=16; 16 Anaplasma case(s) in queue
+2026-11-23 11:33:38  === RUN START === - mode=LIVE; cap=15; 15 Anaplasma case(s) in queue
+2026-11-23 12:03:41  === RUN END === - reviewed 14 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-24 12:34:23  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-11-24 12:55:11  === RUN END === - reviewed 13 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-25 10:55:15  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-11-25 11:12:22  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-11-30 10:55:02  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-11-30 11:12:57  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-11-30 11:19:17  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-11-30 11:28:12  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-11-30 11:38:17  === RUN START === - mode=LIVE; cap=14; 14 Anaplasma case(s) in queue
+2026-11-30 11:48:55  === RUN START === - mode=LIVE; cap=14; 14 Anaplasma case(s) in queue
+2026-11-30 13:30:52  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-30 13:38:35  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-30 13:45:01  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-30 13:48:53  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-30 13:55:25  === RUN START === - mode=LIVE; cap=19; 19 Anaplasma case(s) in queue
+2026-11-30 14:04:21  === RUN START === - mode=LIVE; cap=18; 18 Anaplasma case(s) in queue
+2026-11-30 14:10:01  === RUN START === - mode=LIVE; cap=17; 17 Anaplasma case(s) in queue
+2026-11-30 14:17:15  === RUN START === - mode=LIVE; cap=16; 16 Anaplasma case(s) in queue
+2026-11-30 14:41:11  === RUN START === - mode=LIVE; cap=13; 13 Anaplasma case(s) in queue
+2026-11-30 14:46:36  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-11-30 14:52:06  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-11-30 15:34:03  === RUN END === - reviewed 12 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-12-01 10:55:09  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-12-01 11:21:21  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-12-01 11:56:06  CAS11181076ME01 - Queue top changed after re-sort (expected 'Carr, Benjamin', saw 'None'); advanced past case without acting to avoid acting on the wrong case. Issues: Put serology as positive - no values in lab report
+2026-12-01 12:02:46  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-12-01 12:09:00  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
+2026-12-01 12:38:12  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx

@@ -633,7 +633,7 @@ class Babesia(NBSdriver):
             self.serology_test_type = self.Sero_table["Serology Test Type"].values[row]
             if any(pd.isnull(self.Sero_table["Serology Collection Date"].values)):
                 self.issues.append('Patient has a reported serology test, but the collection date is not listed.')
-                print(f"serology_collection_date: {self.Sero_table["Serology Collection Date"].values}")
+                print(f"serology_collection_date: {self.Sero_table['Serology Collection Date'].values}")
             else:
                 collectionDate = self.Sero_table["Serology Collection Date"].values[0] if self.Sero_table["Serology Collection Date"].values[0] != "No Date" else self.Sero_table["Serology Collection Date"].values[1]
                 self.serology_collection_date = pd.to_datetime(collectionDate).date() or None
@@ -641,17 +641,17 @@ class Babesia(NBSdriver):
                     self.issues.append(f"lab collection date {self.collection_date} doesn't match serology collection date{self.serology_collection_date}")
             if any(pd.isnull(self.Sero_table["Serology Test Type"].values)):
                 self.issues.append('Patient has a reported serology test, but the test type is not listed.')
-                print(f"serology_test_type: {self.Sero_table["Serology Test Type"].values}")
+                print(f"serology_test_type: {self.Sero_table['Serology Test Type'].values}")
             if any(pd.isnull(self.Sero_table["Serology Positive?"].values)): #possible issue
                 self.issues.append('Patient has a reported serology test, but the result is not listed as positive or negative.')
-                print(f"serology_positive: {self.Sero_table["Serology Positive?"].values}")
+                print(f"serology_positive: {self.Sero_table['Serology Positive?'].values}")
             # if len(self.Sero_table) < 2:
             seroTiter = self.Sero_table["Titer Value"].apply(lambda x: float(x.split(":")[1]) if ":" in str(x) else float(str(x).replace("<", "").replace(">", "")))
             print("titer_values", self.titer_value, seroTiter.values[row])
             # compareTiter = int(self.titer_value) if (self.titer_value).is_integer() else self.titer_value
             if self.titer_value and all(seroTiter != float(self.titer_value)):
-                self.issues.append(f'IgG titer value ({self.Sero_table["Titer Value"].values[row]}) does not match lab report ({self.titer_value}).')
-                print(f"Titer values: {self.Sero_table["Titer Value"].values[row]} - {self.titer_value}")
+                self.issues.append(f"IgG titer value ({self.Sero_table['Titer Value'].values[row]}) does not match lab report ({self.titer_value}).")
+                print(f"Titer values: {self.Sero_table['Titer Value'].values[row]} - {self.titer_value}")
                 if seroTiter.values[row]:
                     self.titer_value = seroTiter.values[row]
                     # self.lab_is_serology = True
@@ -1173,3 +1173,13 @@ class Babesia(NBSdriver):
         #     self.issues.append("Case Status should be Confirmed.")
         # if self.CaseStatus == "Suspect" and self.igG_value == "Yes" and self.titer_value >= 512 and self.babesia_species in ["B.divergens", "B.duncani"]:
         #     self.issues.append("Case Status should be Confirmed.")
+
+    def SendBabesianotificationreviewEmail(self, body, inv_id):
+            message = EmailMessage()
+            message.set_content(body)
+            message['Subject'] = f'BabesianotificationreviewBot {inv_id}'
+            message['From'] = self.nbsbot_email
+            message['To'] = ', '.join(["disease.reporting@maine.gov"])
+            smtpObj = smtplib.SMTP(self.smtp_server)
+            smtpObj.send_message(message)
+            print('sent email', inv_id)

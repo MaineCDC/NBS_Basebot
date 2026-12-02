@@ -11,6 +11,18 @@ from selenium.webdriver.chrome.service import Service
 from bs4 import BeautifulSoup
 from selenium import webdriver
 
+
+def contains_keyword(text, keywords):
+    """Match lab labels across case and punctuation differences without partial words."""
+    normalized_text = re.sub(r'[^a-z0-9]+', ' ', str(text).lower()).strip()
+    padded_text = f' {normalized_text} '
+    for keyword in keywords:
+        normalized_keyword = re.sub(r'[^a-z0-9]+', ' ', str(keyword).lower()).strip()
+        if normalized_keyword and f' {normalized_keyword} ' in padded_text:
+            return True
+    return False
+
+
 class HepBNotificationReview(NBSdriver):
     """ A class to review HepB cases in the notification queue.
     It inherits from NBSdriver."""
@@ -212,12 +224,10 @@ class HepBNotificationReview(NBSdriver):
 
         def is_positive(text):
             t = text.lower()
-            return any(word in t for word in [
-                'positive', 'detected', 'reactive'
-            ])
-
-        def contains_keyword(text, keywords):
-            return any(re.search(rf'\b{re.escape(k)}\b', text) for k in keywords)
+            return not is_negative(t) and (
+                any(word in t for word in ['positive', 'detected', 'reactive'])
+                or re.search(r'\bpos\b', t) is not None
+            )
 
         def split_results(raw_text):
             """Split lab text into individual test blocks, grouping test names with their results."""
@@ -226,7 +236,7 @@ class HepBNotificationReview(NBSdriver):
             
             # Test keywords that start a new test block
             test_keywords = [
-                'hepatitis', 'hbv', 'hbsag', 'anti-hbc', 'hbeag', 'hbsab', 'anti-hbe'
+                'hepatitis', 'hbv', 'hbsag', 'anti-hbc', 'hbeag', 'hbsab', 'anti-hbe', 'hep b', 'core ab'
             ]
             
             final_parts = []
@@ -278,27 +288,40 @@ class HepBNotificationReview(NBSdriver):
         'hepatitis b virus, dna',
         'hbv dna'
     ],
+    "hepatitis b virus core ab": [
+        'hepatitis b virus core ab ', 
+        'HEPATITIS B VIRUS CORE AB ',
+        'hepatitis b virus core ab',
+        'core antibody',
+        'core antibodies',
+        'anti-hbc',
+        'total anti-hbc',
+        'hep b core ab, tot',
+        'hep b core ab',
+        'hepb core ab',
+        'hep b core ab tot',
+        'Hepatitis B virus core Ab.IgG+IgM'
+        ],
+    "hepatitis b virus e antigen": [
+        'hbeag',
+        'e antigen'
+        ],
     "hepatitis b virus surface antigen": [
         'hbsag',
         'surface antigen',
-        'surface ag'   
+        'surface ag',
+        'Hepatitis B virus Surface Antigen (HBsAg)'   
     ],
     "igm anti-hbc": [
         'igm anti-hbc',
         'core ab, igm',
-        'core antibody igm','core ab.igm'
+        'core antibody igm',
+        'core ab.igm',
+        'hepatitis b virus core ab.igm',
+        'HEPATITIS B VIRUS CORE AB.IGM'
     ],
-    "hepatitis b virus core ab": [
-        'hepatitis b virus core ab',              
-        'core antibody',
-        'core antibodies',
-        'anti-hbc',
-        'total anti-hbc'
-    ],
-    "hepatitis b virus e antigen": [
-        'hbeag',
-        'e antigen'
-    ],
+    
+    
     "hepatitis b virus surface antibody": [
         'surface antibody',
         'surface ab',
@@ -306,19 +329,16 @@ class HepBNotificationReview(NBSdriver):
     ],
     "anti-hbe": [
         'anti-hbe',
-        'e antibody']}
+        'e antibody',
+        'HEPATITIS B VIRUS LITTLE E AB']}
 
         for row in lab_reports:
             cells = row.find_elements(By.TAG_NAME, 'td')
 
             try:
-                date_received = datetime.strptime(
-                    cells[0].text.strip().split()[0], "%m/%d/%Y"
-                ).date()
+                date_received = datetime.strptime(cells[0].text.strip().split()[0], "%m/%d/%Y").date()
 
-                date_collected = datetime.strptime(
-                    cells[2].text.strip(), "%m/%d/%Y"
-                ).date()
+                date_collected = datetime.strptime(cells[2].text.strip(), "%m/%d/%Y").date()
             except Exception:
                 continue
 
@@ -331,6 +351,12 @@ class HepBNotificationReview(NBSdriver):
                 matched_any = False
 
                 for key, keywords in test_map.items():
+                    if (
+                        key == "hepatitis b virus core ab"
+                        and re.search(r'\bigm\b', result_lower)
+                        and not re.search(r'\bigg\b', result_lower)
+                    ):
+                        continue
                     if contains_keyword(result_lower, keywords):
 
                         matched_any = True
@@ -386,8 +412,13 @@ class HepBNotificationReview(NBSdriver):
             
             result_text = str(raw_text).strip()
             
-            # Step 1: Remove reference range and everything after it
-            clean = re.split(r'(?:reference|ref|normal|expected)\s*range', result_text, flags=re.IGNORECASE)[0].strip()
+            # Step 1: Remove a reference-range header and everything after it.
+            clean = re.split(
+                r'(?:reference|ref|normal|expected)\s*range\s*:',
+                result_text,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0].strip()
             
             # Step 2: If there's a colon, get what comes after it
             if ':' in clean:
@@ -656,7 +687,7 @@ class HepBNotificationReview(NBSdriver):
         # Copy of keys to track unmatched
         dna_dates_new = diagnostic_map.copy()
         # VALIDATION LOOP
-        for key in self.dna_dates.keys():
+        for key in list(self.dna_dates.keys()):
             if key not in diagnostic_map:
                 continue
             data = diagnostic_map[key]
@@ -665,14 +696,22 @@ class HepBNotificationReview(NBSdriver):
             diag_date = data['date']
             assoc_result = data['associated_result']
             assoc_date = data['associated_date']
+
+            # If no associated lab data and no diagnostic entry exists for this test,
+            # do not flag it as missing. This avoids false positives for tests such
+            # as Hepatitis B e antibody that are not reported in a given case.
+            if not any(value not in (None, '') for value in [diag_result, diag_date, assoc_result, assoc_date]):
+                dna_dates_new.pop(key, None)
+                continue
+
             # Remove from unmatched tracker
             dna_dates_new.pop(key, None)
             # Missing Result Check
-            if not diag_result:
+            if not diag_result and assoc_result is None and assoc_date is None:
                 self.issues.append(f'{label} result is missing.')
 
             # Missing Date Check
-            if not diag_date:
+            if not diag_date and assoc_result is None and assoc_date is None:
                 self.issues.append(f'{label} collection date is missing.')
 
             if diag_result and not diag_date:
@@ -692,10 +731,15 @@ class HepBNotificationReview(NBSdriver):
                 if not (positive_match or negative_match):
                     self.issues.append(f'{label} result and associated lab result mismatch.')'''
         # Check For Associated Labs Not In Diagnostic
+        def has_diagnostic_value(value):
+            if isinstance(value, str):
+                return bool(value.strip())
+            return value is not None
+
         for key, data in dna_dates_new.items():
-            if data['result']:
+            if has_diagnostic_value(data['result']):
                 self.issues.append(f'{data["label"]} associated labs are not matching with diagnostic results.')
-            if data['date']:
+            if has_diagnostic_value(data['date']):
                 self.issues.append(f'{data["label"]} associated labs are not matching with diagnostic specimen date.')
     '''def CheckDiagnosticTestResults(self):  
         import re
@@ -868,8 +912,8 @@ class HepBNotificationReview(NBSdriver):
             self.issues.append('Transmission mode should be Indeterminate or Bloodborne.')
         if not detection_method :
             self.issues.append('Detection method is blank.')
-        if not confirmation_method:
-            self.issues.append('Confirmation method is blank.')
+        # if not confirmation_method:
+        #     self.issues.append('Confirmation method is blank.')
         '''elif self.current_case_status == 'Confirmed' and (not confirmation_method or 'laboratory confirmed' not in confirmation_method.lower()):
             self.issues.append('Confirmation method should be Laboratory confirmed if case status is confirmed.')
         elif (self.current_case_status == 'Probable'and (not confirmation_method or 'laboratory report' not in confirmation_method.lower())):
@@ -1046,7 +1090,7 @@ class HepBNotificationReview(NBSdriver):
                     self.issues.append('Reason for testing is screening of asymptomatic patient without risk factors but risk factors are listed.')
                 self.GoToHepatitisCore()
         elif self.reason_for_testing == 'Symptoms of acute hepatitis':
-            if self.is_patient_symptomatic != 'Yes' or self.was_patient_jaundiced != 'Yes':
+            if self.is_patient_symptomatic != 'Yes' and self.was_patient_jaundiced != 'Yes':
                 self.issues.append('Reason for testing is symptoms of acute hepatitis but no symptoms are listed.')
         elif self.reason_for_testing == 'Unknown':
             pass
@@ -1105,7 +1149,11 @@ class HepBNotificationReview(NBSdriver):
 
             # IU/mL pattern - must have explicit units or be in result context (after = or :)
             # Match: "= 100 IU/mL" or "100 IU/mL" or ": 250 IU"
-            iu_match = re.search(r'(?:=|:|<|>|≤|≥)?\s*(\d+(?:\.\d+)?)\s*(?:iu/ml|iu|copies/ml|cut[- ]?off)', t, re.I)
+            iu_match = re.search(
+                r'(?:=|:|<|>|≤|≥)?\s*(\d+(?:\.\d+)?)\s*(?:\[?m?iu\]?\s*/\s*ml|m?iu|copies/ml|cut[- ]?off)',
+                t,
+                re.I,
+            )
             if iu_match:
                 # Only consider this a valid numeric result if it has recognizable units
                 if re.search(r'iu|copies', t, re.I):
@@ -1124,10 +1172,10 @@ class HepBNotificationReview(NBSdriver):
             if numeric:
                 return numeric
             # Step 2: text interpretation (STRICT)
-            if re.search(r'\b(positive|reactive|detected)\b', value):
-                return "positive"
             if re.search(r'\b(negative|non[- ]?reactive|not detected|no significant change)\b', value):
                 return "negative"
+            if re.search(r'\b(positive|pos|reactive|detected)\b', value):
+                return "positive"
             return None
        
         # Read values
@@ -1144,6 +1192,7 @@ class HepBNotificationReview(NBSdriver):
         self.diagnosed_another_state = safe_lower(self.ReadText('//*[@id="ME10095108"]'))
         current_status = safe_lower(self.current_case_status)
         # Result flags (NEW SAFE WAY)
+        
         dna_result = get_result(self.result_check_dna)
         dna_pos = dna_result == "positive"
         dna_neg = dna_result == "negative"
@@ -1163,6 +1212,14 @@ class HepBNotificationReview(NBSdriver):
         hbeag_result = get_result(self.result_check_hbeag)
         hbeag_pos = hbeag_result == "positive"
         hbeag_neg = hbeag_result == "negative"
+
+        eantibody_result = get_result(self.result_check_anti_hbe)
+        eantibody_pos = eantibody_result == "positive"
+        eantibody_neg = eantibody_result == "negative"
+
+        antibody_result = get_result(self.result_check_anti_hbs)
+        antibody_pos = antibody_result == "positive"
+        antibody_neg = antibody_result == "negative"
 # 3/30/2026
         '''dna_pos = is_positive(self.result_check_dna)
         dna_neg = is_negative(self.result_check_dna)
@@ -1192,7 +1249,8 @@ class HepBNotificationReview(NBSdriver):
                     if get_result(result_text) == "negative":
                         previous_negative_exists = True
                         break
-        if antigen_neg :
+        numeric_antigen_result = interpret_numeric_result(self.result_check_antigen)
+        if antigen_neg and numeric_antigen_result == "negative":
             self.hepb_email = True
             self.hepb_assign_email_id.append(inv_id)
             self.issues.append('Hepatitis B surface antigen numeric test result case should be reviewed manually email should be sent.')

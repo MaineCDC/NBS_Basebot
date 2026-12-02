@@ -17,8 +17,9 @@ import os
 
 # Bots not yet in production -> always the test site. Remove a name here the day
 # that bot graduates to production.
-#TEST_LOCKED_BOTS = {"babesia", "ILIOutbreak"}
-TEST_LOCKED_BOTS = {"giardiasis"}
+TEST_LOCKED_BOTS = {"babesia"}
+#TEST_LOCKED_BOTS = {"ILIOutbreak"}
+#TEST_LOCKED_BOTS = {"giardiasis"}
 # ("4. giardiasis")
 #     print("5. strep")
 #     print("6. babesia")

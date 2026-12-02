@@ -105,7 +105,7 @@ def start_HepBnotificationreview(username, password, login_complete=None, is_log
                 "clear_checkbox_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[2]/input',
                 "click_ok_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[1]',
                 "click_cancel_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[2]',
-                "tests":["Hepatitis B", "HEPATITIS B", "HBV"],
+                "tests":["Hepatitis B","HBV"],
                 "submit_date_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[3]/a'
             }
             
@@ -155,17 +155,19 @@ def start_HepBnotificationreview(username, password, login_complete=None, is_log
                 # Track whether the case actually left the queue. If it did NOT,
                 # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
+                NBS.ReturnApprovalQueue()
                 if not NBS.issues:
                     NBS.reviewed_ids.append(inv_id)
                     NBS.what_do.append("DRY-RUN would Approve" if dry_run else "Approve Notification")
                     NBS.reason.append('No issues found.')
                     if not dry_run:
+                        
                         NBS.ApproveNotification()
                         actioned = True
                         print(f"Approved notification for {inv_id}")
                     else:
                         print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
-                NBS.ReturnApprovalQueue()
+                #NBS.ReturnApprovalQueue()
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue

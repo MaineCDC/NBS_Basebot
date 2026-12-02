@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Created on Wed Apr 17 10:35:46 2024
-
-@author: Jared.Strauch
+Created on Apr 16 10:35:46 2025
+@author: Vaishnavi.Appidi
 """
 from tqdm import tqdm
 import time
@@ -14,391 +13,290 @@ from selenium.common.exceptions import NoSuchElementException
 from selenium.common.exceptions import ElementNotInteractableException
 from selenium.common.exceptions import StaleElementReferenceException
 from selenium.common.exceptions import TimeoutException
-from threading import Event
 import pandas as pd
 from datetime import datetime
 import smtplib, ssl
 from email.message import EmailMessage
-import re
-
 from dotenv import load_dotenv
 import os
-from decorator import error_handle
+from custom_decorator import error_handle
 
 def generator():
     while True:
         yield
 
+reviewed_ids = []
+what_do = []
+reason = []
+
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
-
-def log_skip(inv_id, reason):
-    """Append a per-case record line to case_skipping.txt for later review.
-
-    Written to the repo root (same working dir as patients_to_skip.txt) so each
-    run leaves a human-readable record of exactly what the bot saw and what it
-    would have done -- without ever actioning a case.
-    """
-    try:
-        with open("case_skipping.txt", "a", encoding="utf-8") as f:
-            f.write(
-                f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  {inv_id} - {reason}\n"
-            )
-    except Exception as e:
-        print(f"log_skip failed for {inv_id}: {e}")
-
-
-def would_be_note(NBS):
-    """Reproduce the email body the live bot WOULD submit for a reject case.
-
-    Mirrors the body logic in the live reject path so the dry-run record
-    captures the exact note that would have been sent to disease.reporting.
-    Returns '' when no specific note would be sent.
-    """
-    if all(case in NBS.issues for case in ['City is blank.', 'County is blank.', 'Zip code is blank.']):
-        return 'Hey, please only update City, Zip Code and County, then Click CN'
-    if getattr(NBS, "CorrectCaseStatus", None):
-        return f'Hey, please only update the case status to {NBS.CorrectCaseStatus}, then click CN for this case.'
-    return ''
-
-
 @error_handle
-def start_babesia(username, password, login_complete: Event = None, is_logged_in=False):
+def start_babesia(username, password, login_complete=None, is_logged_in=False):
 
     from .babesia import Babesia
 
     load_dotenv()
 
-    # Babesia is still in testing. By default the bot runs in RECORD-ONLY mode:
-    # it walks the real queue and reviews every Babesia case, recording the
-    # action it WOULD take and the note it WOULD submit, but performs NO
-    # mutations -- no ApproveNotification, no RejectNotification, no emails. This
-    # leaves the queue untouched so the same cases can be reviewed again on the
-    # next run. Set DRY_RUN=0 (or false/no) to promote to live actioning.
-    dry_run = os.getenv("DRY_RUN", "true").strip().lower() not in ("0", "false", "no")
+    # DRY_RUN walks the real queue and logs what it WOULD do, but performs NO
+    # production mutations: no ApproveNotification, no RejectNotification, and no
+    # epidemiologist/assignment/run emails. Enable with DRY_RUN=1 (or true/yes).
+    # Use it to validate the queue-walking + forward-progress fix safely. (Note:
+    # in dry-run nothing leaves the queue, so every case is treated as "skipped"
+    # and the bot steps through the whole queue once, then ends the pass.)
+    dry_run = os.getenv("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+    if dry_run:
+        print("[Babesia] DRY-RUN enabled: no approvals, rejections, or emails will be sent.")
 
-    reviewed_ids = []
-    what_do = []
-    reason = []
-    note = []
-    epi = []
-    check_errors = []
-
-    # Babesia is still in testing -> it's in bot_env.TEST_LOCKED_BOTS, so it
-    # always targets the NBS test site (InductiveHealth / Maine DHHS SSO).
-    # Remove it from TEST_LOCKED_BOTS to promote it to production.
     from bot_env import is_production, target_site_label
-    print(f"[babesia] target site: {target_site_label('babesia')}")
-    NBS = Babesia(production=is_production('babesia'))
+    print(f"[Babesia] target site: {target_site_label('Babesia')}")
+    NBS = Babesia(production=is_production('Babesia'))
+    print(f"[Babesia] Babesia object created")
+
     NBS.set_credentials(username, password)
+    print(f"[Babesia] Credentials set")
+    print(f"[Babesia] About to login (is_logged_in={is_logged_in})...")
     NBS.log_in(is_logged_in)
+    print(f"[Babesia] Login complete, setting event...")
     if login_complete is not None:
         login_complete.set()
+    print(f"[Babesia] Login event set. Now navigating to approval queue...")
     NBS.GoToApprovalQueue()
+    print(f"[Babesia] Successfully navigated to approval queue!")
 
-    patients_to_skip = set()
+    patients_to_skip = []
     error_list = []
     error = False
     n = 1
-    gone_home = -1
+    # Names of cases reviewed this pass that could NOT be actioned (e.g. the case
+    # couldn't be relocated by name to reject). Tracked so the bot steps past them
+    # instead of re-reading the same un-actionable case at the top forever.
+    skipped_names = set()
     attempt_counter = 0
-    consecutive_no_case_attempts = 0
-    # A single flaky read of the condition cell (CheckFirstCase swallows
-    # NoSuchElementException and sets condition=None) shouldn't end the whole
-    # run. Require several consecutive empties before concluding the queue is
-    # truly exhausted.
-    max_consecutive_no_case_attempts = 3
+    # Break the run after this many CONSECUTIVE errored iterations with no case
+    # actioned -- prevents spinning on an emptied queue (stale-element reads).
+    consecutive_errors = 0
+    max_consecutive_errors = 5
+    '''with open("patients_to_skip.txt", "r") as patient_reader:
+        patients_to_skip.append(patient_reader.readlines())'''
 
-    with open("patients_to_skip.txt", "r") as patient_reader:
-        patients_to_skip |= set(patient_reader.readlines())
-
-    # Sort queue first to get only Babesia cases
-    paths = {
-        "clear_filter_path":'//*[@id="removeFilters"]/a/font',
-        "description_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/img',
-        "clear_checkbox_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[2]/input',
-        "click_ok_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[1]',
-        "click_cancel_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[2]',
-        "tests":["Babesiosis"],
-        "submit_date_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[3]/a'
-    }
-
-    print("Sorting queue to filter for Babesia cases...")
-    NBS.SortQueue(paths)
-
-    # Count the number of Babesia cases in the queue
-    print("Counting Babesia cases in queue...")
-
-    babesia_case_count = NBS.disease_case_count("Babesia", 16)
-    # Check if there are any cases to process
-    if babesia_case_count == 0:
-        print("No Babesia cases found in queue. Exiting.")
-        if not dry_run:
-            NBS.SendAnaplasmaEmail("Babesia bot run completed - No cases in queue", "Status", "caleb.jones@maine.gov")
-        with open("patients_to_skip.txt", "w") as patient_writer:
-            patient_writer.write("\n".join(patients_to_skip) + "\n")
-        return
-
-    # Set limit and printAt based on actual case count
-    limit = babesia_case_count
-    printAt = min(16, babesia_case_count)
-
-    print(f"Set limit to {limit} and printAt to {printAt}")
-    log_skip("=== RUN START ===", f"mode={'RECORD-ONLY' if dry_run else 'LIVE'}; {babesia_case_count} Babesia case(s) in queue")
-
-    printNo = 1
-    page = 1
+    save_every = int(os.getenv("SAVE_EVERY_CASES", "10"))
+    # Whole queue per pass: the real stop is the "no cases" break below; this cap
+    # is a high backstop against a stuck case (override with MAX_CASES_PER_PASS).
+    limit = int(os.getenv("MAX_CASES_PER_PASS", "500"))
     loop = tqdm(generator())
-
     for _ in loop:
-        print(f"current limit: {limit}", "starting_iteration:", loop.n)
-
         #check if the bot has gone through the set limit of reviews
-        if loop.n != 0 and loop.n % printAt == 0:
-            print(f"printing set {printNo}", reviewed_ids, reason)
-            NBS.save_and_print_results("Babesia",
-                {
-                    'Inv ID': reviewed_ids,
-                    'Action': what_do,
-                    'Reason': reason,
-                    'Note': note,
-                    'Epi': epi,
-                    'Check Errors': check_errors
-                }, f"{printNo}r")
-            printNo += 1
-            reviewed_ids = []
-            what_do = []
-            reason = []
-            note = []
-            epi = []
-            check_errors = []
-            print(f"sleeping for 2s after run {printNo - 1}")
-            time.sleep(2)
-
-        # Check if we've reached the limit OR if we've had too many consecutive attempts with no valid cases
-        if (limit and loop.n == limit) or consecutive_no_case_attempts >= max_consecutive_no_case_attempts:
-            if consecutive_no_case_attempts >= max_consecutive_no_case_attempts:
-                print(f"No more valid cases found after {max_consecutive_no_case_attempts} consecutive attempts. Ending run.")
-
-            # Save any remaining results
-            if len(reviewed_ids) > 0:
-                NBS.save_and_print_results("Babesia",
-                    {
-                        'Inv ID': reviewed_ids,
-                        'Action': what_do,
-                        'Reason': reason,
-                        'Note': note,
-                        'Epi': epi,
-                        'Check Errors': check_errors
-                    }, "final")
-            else:
-                print("No cases processed in final batch.")
+        if loop.n >= limit:
             break
 
+        # Incremental save: snapshot every save_every iterations so a hard kill
+        # loses at most that batch, not the whole pass.
+        if loop.n and loop.n % save_every == 0 and NBS.reviewed_ids:
+            NBS.safe_save_excel(
+                pd.DataFrame({'Inv ID': NBS.reviewed_ids, 'Action': NBS.what_do, 'Reason': NBS.reason}),
+                f"saved/Babesia/Babesia_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx",
+            )
         try:
-            #Sort review queue so that only Babesia investigations are listed
+            #Sort review queue so that only Babesiosis investigations are listed
+            paths = {
+                "clear_filter_path":'//*[@id="removeFilters"]/a/font',
+                "description_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/img',
+                "clear_checkbox_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[2]/input',
+                "click_ok_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[1]',
+                "click_cancel_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[8]/div/label[1]/input[2]',
+                "tests":["Babesiosis"],
+                "submit_date_path":'/html/body/div[2]/form/div/table[2]/tbody/tr/td/table/thead/tr/th[3]/a'
+            }
+            
             NBS.SortQueue(paths)
-            print(f"sorting queue...: {NBS.queue_loaded}", "current_iteration:", loop.n)
 
             if NBS.queue_loaded:
                 NBS.queue_loaded = None
                 continue
             elif NBS.queue_loaded == False:
                 NBS.queue_loaded = None
-                print("failed to go to home, approval queue didn't load, breaking....", "current_iteration:", loop.n)
-                break
-
+                #NBS.SendManualReviewEmail()
+                #NBS.Sleep()
+                continue
+            
             NBS.CheckFirstCase(n)
-            print("checked first case", "current_iteration:", loop.n)
+            # Remember the case currently at row n. The reject path below re-sorts,
+            # re-reads the case, and only rejects if it is still the SAME case
+            # (final_name == initial_name). Without this, initial_name stays None,
+            # the comparison is always False, the case is never rejected, stays in
+            # the queue, and the bot re-reviews it forever.
+            NBS.initial_name = NBS.patient_name
+            # Guard against None (empty queue / walked past the last row):
+            # CheckFirstCase sets condition=None when there's no row at n, and
+            # None.lower() would crash into the except handler and spin instead of
+            # reaching the no-case handling below.
+            if NBS.condition and 'babesiosis' in NBS.condition.lower():
+                consecutive_errors = 0  # a real Babesia case was found
 
-            if NBS.condition == 'Babesiosis':
-                # Reset consecutive no-case counter since we found a valid case
-                consecutive_no_case_attempts = 0
+                # A case we reviewed but could NOT action this pass stays in the
+                # queue. The bot always re-reads from the top, so without stepping
+                # past such a case it re-reviews it forever -- one stuck case walls
+                # off every case behind it (this is what left cases in the queue).
+                # Step over anything already skipped this pass.
+                if NBS.initial_name and NBS.initial_name in skipped_names:
+                    n += 1
+                    continue
 
                 NBS.GoToNCaseInApprovalQueue(n)
-                print(f"navigated to {n or 'first'} case in queue", "current_iteration:", loop.n)
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
-
                 inv_id = NBS.find_element(By.XPATH,'//*[@id="bd"]/table[3]/tbody/tr[2]/td[1]/span[2]').text
-                print(f"present, {inv_id}", "current_iteration:", loop.n)
-
-                if inv_id in patients_to_skip:
-                    print(f"skipping, {inv_id}", "current_iteration:", loop.n)
-                    log_skip(inv_id, "Present in patients_to_skip list")
-                    NBS.ReturnApprovalQueue()
-                    print("going to approval queue", "current_iteration:", loop.n)
-                    n += 1
-                    print("Making up for skipped case with increased limit...", "current_iteration:", loop.n)
-                    continue
+                print(f"[Babesia] reviewing inv_id={inv_id} name={NBS.patient_name!r} (row {n})")
 
                 NBS.StandardChecks()
-                print("running standard checks", "current_iteration:", loop.n)
-
-                # Decide the action the live bot WOULD take. StandardChecks is
-                # read-only, so this analysis never mutates the case.
-                if not NBS.issues or "Out of state - should be Not a Case." in NBS.issues:
-                    action = "Approve Notification"
-                    case_reason = "Approved"
-                    # The approve path's note depends on whether the case is the
-                    # out-of-state special case or a clean approval.
-                    if "Out of state - should be Not a Case." in NBS.issues:
-                        case_note = "Out of state - should be Not a Case."
-                    else:
-                        case_note = "Hey, please don't change anything at all and just click CN"
-                else:
-                    action = "Reject Notification"
-                    case_reason = ' '.join(NBS.issues)
-                    case_note = would_be_note(NBS)
-
-                if dry_run:
-                    # RECORD-ONLY: log what we WOULD do, record it for the
-                    # spreadsheet, then walk to the next row WITHOUT actioning
-                    # the case. Nothing leaves the queue, so advance n so we
-                    # don't re-read the same row forever.
-                    decision = f"WOULD {action.split()[0].upper()}"
-                    if action.startswith("Reject"):
-                        decision += f". Issues: {case_reason}"
-                        if case_note:
-                            decision += f" || Note: {case_note}"
-                    print(f"[RECORD-ONLY] {inv_id}: {decision}", "current_iteration:", loop.n)
-                    log_skip(inv_id, f"[RECORD-ONLY] {decision}")
-
-                    reviewed_ids.append(inv_id)
-                    what_do.append(action)
-                    reason.append(case_reason)
-                    note.append(case_note)
-                    epi.append(NBS.investigator_name)
-                    check_errors.append(' | '.join(getattr(NBS, "check_errors", [])))
-
-                    NBS.ReturnApprovalQueue()
-                    n += 1  # advance: nothing left the queue, so move to next row
-                    continue
-
-                # ---- LIVE path (DRY_RUN disabled): actually action the case ----
+                print(f"[Babesia] inv_id={inv_id} issues={NBS.issues}")
+                # Track whether the case actually left the queue. If it did NOT,
+                # advance past it; if it did, rows shifted up so rescan from row 1.
                 actioned = False
-                if action == "Approve Notification":
-                    reviewed_ids.append(inv_id)
-                    what_do.append(action)
-                    reason.append(case_reason)
-                    note.append(case_note)
-                    epi.append(NBS.investigator_name)
-                    check_errors.append(' | '.join(getattr(NBS, "check_errors", [])))
-
-                    NBS.ApproveNotification()
-                    actioned = True
-                    NBS.SendAnaplasmaEmail(case_note, inv_id)
-                    print("current run approved", "current_iteration:", loop.n)
-
                 NBS.ReturnApprovalQueue()
-                print("returning to approval queue..", "ending_iteration:", loop.n)
+                if not NBS.issues:
+                    NBS.reviewed_ids.append(inv_id)
+                    NBS.what_do.append("DRY-RUN would Approve" if dry_run else "Approve Notification")
+                    NBS.reason.append('No issues found.')
+                    if not dry_run:
+                        
+                        NBS.ApproveNotification()
+                        actioned = True
+                        print(f"Approved notification for {inv_id}")
+                    else:
+                        print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
+                #NBS.ReturnApprovalQueue()
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
                     continue
-
-                if not actioned and len(NBS.issues) > 0:
+                if len(NBS.issues) > 0:
                     NBS.SortQueue(paths)
-                    print("sorting queue to check case at the top...", "current_iteration:", loop.n)
-
                     if NBS.queue_loaded:
                         NBS.queue_loaded = None
-                        print("failed to go to home, skipping to approval queue....", "current_iteration:", loop.n)
                         continue
-
-                    NBS.CheckFirstCase(n)
-                    print("check for matching first case", "current_iteration:", loop.n)
-
-                    NBS.final_name = NBS.patient_name
-
-                    if NBS.final_name == NBS.initial_name:
-                        # Reject by the verified row. If the rejection itself fails,
-                        # advance past the case rather than spin on it forever.
-                        try:
-                            NBS.RejectNotification(n)
-                        except Exception as reject_error:
-                            print(f"RejectNotification failed for {inv_id}: {reject_error}", "current_iteration:", loop.n)
-                            NBS.num_fail += 1
-                            n += 1
-                            NBS.GoToApprovalQueue()
-                            continue
-
-                        reviewed_ids.append(inv_id)
-                        what_do.append("Reject Notification")
-                        epi.append(NBS.investigator_name)
-                        reason.append(case_reason)
-                        note.append(case_note)
-                        check_errors.append(' | '.join(getattr(NBS, "check_errors", [])))
-                        print("issues seen on append:", NBS.issues, "current_iteration:", loop.n)
-
-                        if case_note:
-                            print('mail', case_note, "current_iteration:", loop.n)
-                            NBS.SendAnaplasmaEmail(case_note, inv_id)
-                        print("current iteration was rejected", "current_iteration:", loop.n)
-
-                        NBS.GoToApprovalQueue()
-                        print(f"returning approval queue....: {NBS.queue_loaded}", "ending_iteration:", loop.n)
-                    elif NBS.final_name != NBS.initial_name:
-                        print(f"here : {NBS.final_name} {NBS.initial_name}", "current_iteration:", loop.n)
-                        print('Case at top of queue changed. No action was taken on the reviewed case.', "current_iteration:", loop.n)
+                    # The queue reorders after a case is viewed, so the reviewed
+                    # case is usually no longer at row 1. Find its actual row by
+                    # name and reject THAT row -- the old code only acted when the
+                    # case happened to still be on top, so most cases were never
+                    # cleared ("Case at top of queue changed").
+                    reject_row = NBS.FindCaseRowByName(NBS.initial_name)
+                    if reject_row:
+                        NBS.reviewed_ids.append(inv_id)
+                        NBS.what_do.append("DRY-RUN would Reject" if dry_run else "Reject Notification")
+                        NBS.reason.append(' '.join(NBS.issues))
+                        if dry_run:
+                            print(f"[DRY-RUN] would REJECT {inv_id} ({NBS.initial_name!r}) at row {reject_row}. "
+                                  f"Issues: {' | '.join(NBS.issues)}")
+                        else:
+                            NBS.RejectNotification(reject_row)
+                            actioned = True
+                            print(f"[Babesia] rejected inv_id={inv_id} ({NBS.initial_name!r}) at row {reject_row}")
+                            body = ''
+                            if  all(case in NBS.issues  for case in ['City is blank.', 'County is blank.', 'Zip code is blank.']):
+                                body = 'Hey, please only update City, Zip Code and County, then Click CN'
+                            elif NBS.CorrectCaseStatus:
+                                body = f'Hey, please only update the case status to {NBS.CorrectCaseStatus}, then click CN for this case.'
+                            if body:
+                                print('mail', body)
+                                NBS.SendBabesianotificationreviewEmail(body, inv_id)
+                    else:
+                        print(f"[Babesia] reviewed case {NBS.initial_name!r} not found in queue after re-sort; "
+                              f"skipping (may have been actioned elsewhere).")
                         NBS.num_fail += 1
-                        # Advance past the un-actioned case so a stuck case can't
-                        # block every case behind it (mirrors the anaplasma fix).
-                        n += 1
-                        NBS.GoToApprovalQueue()
-            else:
-                # Increment consecutive no-case counter since we didn't find a valid Babesia case
-                consecutive_no_case_attempts += 1
-                print(f"No Babesia case found. Consecutive attempts: {consecutive_no_case_attempts}/{max_consecutive_no_case_attempts}", "current_iteration:", loop.n)
 
+                if actioned:
+                    # Case left the queue; rows shifted up, so rescan from the top.
+                    # Any earlier-skipped cases now at the top are stepped over via
+                    # the skipped_names guard above.
+                    n = 1
+                else:
+                    # Could not action this case; remember it and move past it so
+                    # it can't block the cases behind it.
+                    if NBS.initial_name:
+                        skipped_names.add(NBS.initial_name)
+                    n += 1
+            else:
+                # No HepB case at row n. If we've walked past row 1, the only HepB
+                # cases left are ones already skipped this pass, so the pass is
+                # effectively done. If still at row 1, the queue is genuinely empty
+                # of HepB cases.
+                if n > 1:
+                    print(f"[Babesia] reached row {n} with no further Babesia cases; "
+                          f"{len(skipped_names)} case(s) skipped this pass. Ending pass.")
+                    if not dry_run:
+                        NBS.SendManualReviewEmail()
+                    break
                 if attempt_counter < NBS.num_attempts:
                     attempt_counter += 1
                 else:
                     attempt_counter = 0
-                    print("No Babesia cases in notification queue.", "current_iteration:", loop.n)
-                    if consecutive_no_case_attempts >= max_consecutive_no_case_attempts:
-                        print("Maximum consecutive no-case attempts reached. Ending run.")
-                        break
-
+                    print("No Babesia cases in notification queue.")
+                    if not dry_run:
+                        NBS.SendManualReviewEmail()
+                    break
+                    #NBS.Sleep()
         except Exception as e:
+            # Print the per-case exception (was silently swallowed, which hid why
+            # a case never got actioned and the bot re-read it forever).
+            import traceback as _tb
+            print(f"[Babesia] EXCEPTION on case: {e}")
+            print(_tb.format_exc())
             error_list.append(str(e))
             error = True
-            print(f"Exception occurred: {str(e)}", "current_iteration:", loop.n)
-            # A case that raises MID-REVIEW (e.g. a missing field) is a "poison"
-            # case: it was never actioned, so it stays in the queue. Advance past
-            # it and reset to a clean approval queue so one bad case can't block
-            # every case behind it (and a broken page doesn't cascade into more
-            # errors). Forward progress is what keeps the pass from spinning.
+            consecutive_errors += 1
+
+            # A case that raises MID-REVIEW (e.g. a missing field on this
+            # particular case) is a "poison" case: it was never actioned, so it
+            # stays in the queue. Record it and advance past it so a single poison
+            # case can't end the pass and block every case behind it on every
+            # cycle. Then reset to a clean approval queue -- a failed case often
+            # leaves the page in a state where the next SortQueue throws
+            # stale-element errors, which would otherwise burn the consecutive-
+            # error budget and end the pass on an avoidable cascade.
+            if NBS.initial_name:
+                skipped_names.add(NBS.initial_name)
+                log_offending = NBS.initial_name
+            else:
+                log_offending = "<unknown>"
+            print(f"[Babesia] recording poison case {log_offending!r} as skipped and advancing.")
             n += 1
             try:
                 NBS.GoToApprovalQueue()
             except Exception as recover_err:
-                print(f"queue recovery after exception failed: {recover_err}")
+                print(f"[Babesia] queue recovery after exception failed: {recover_err}")
 
-    print("ending, printing, saving", "current_iteration:", loop.n)
-
-    # Final save of any remaining results
-    if len(reviewed_ids) > 0:
-        NBS.save_and_print_results("Babesia",
-            {
-                'Inv ID': reviewed_ids,
-                'Action': what_do,
-                'Reason': reason,
-                'Note': note,
-                'Epi': epi,
-                'Check Errors': check_errors
-            }, "final")
-    else:
-        print("No final results to save.")
-
+            # Once the queue is empty, SortQueue/CheckFirstCase keep throwing
+            # (stale element / nothing to read) and that lands here every pass.
+            # Break after several CONSECUTIVE errors (reset whenever a real case is
+            # found), so an emptied/persistently-broken queue ends the run cleanly.
+            if consecutive_errors >= max_consecutive_errors:
+                print(f"[Babesia] {consecutive_errors} consecutive errors with no case "
+                      f"actioned; queue appears empty/unstable. Ending run.")
+                break
+        #     # print(tb)
+        #     with open("error_log.txt", "a") as log:
+        #         log.write(f"{datetime.now().date().strftime('%m_%d_%Y')} | Babesia - {str(tb)}")
+        #     #NBS.send_smtp_email(NBS.covid_informatics_list, 'ERROR REPORT: NBSbot(Babesia Notification Review) AKA Babesia', tb, 'error email')
+    Babesia_notification_bot = False
+    NBS.Babesia_notification_bot = True
     if not dry_run:
-        NBS.SendAnaplasmaEmail("Babesia bot run completed", "Status", "caleb.jones@maine.gov")
+        NBS.SendBotRunEmail()
+        #NBS.CreateExcelSheet()
+        NBS.SendEmailToAssign()
+    else:
+        print("[DRY-RUN] skipping SendBotRunEmail / SendEmailToAssign.")
 
-    with open("patients_to_skip.txt", "w") as patient_writer:
-        patient_writer.write("\n".join(patients_to_skip) + "\n")
 
-    if error:
-        raise Exception(error_list)
-
+    print("ending, printing, saving")
+    bot_act = pd.DataFrame(
+        {'Inv ID': NBS.reviewed_ids,
+        'Action': NBS.what_do,
+        'Reason': NBS.reason
+        })
+    NBS.safe_save_excel(bot_act, f"saved/Babesia/Babesia_bot_activity_{datetime.now().date().strftime('%m_%d_%Y')}.xlsx")
+    print("excel sheet created")
+    
 if __name__ == '__main__':
     print("Run bots via start_bots.py (shared Chrome session); direct execution is no longer supported.")

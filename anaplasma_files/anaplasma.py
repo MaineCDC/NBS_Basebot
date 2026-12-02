@@ -42,7 +42,7 @@ class Anaplasma(NBSdriver):
         self.CheckAgeType()
         self.CheckCurrentSex()#removed Ana
         self.CheckMortality()
-        #self.CheckStAddr()
+        self.CheckStAddr()
         street_address = self.ReadText( '//*[@id="DEM159"]') #, 'Street address is blank.'
         if any(x in street_address for x in ["HOMELESS", "NO ADDRESS", "NO FIXED ADDRESS", "UNSHELTERED"]):
             pass
@@ -76,7 +76,7 @@ class Anaplasma(NBSdriver):
         self.CheckMmwrYearAna()
         self.CheckReportingSourceType()
         self.CheckReportingOrganization()
-        self.CheckConfirmationDate()
+        self.CheckConfirmationDate()  # CheckConfirmationDate
         # self.CheckAdmissionDate() #new code to get admission date and compare to discharge
         self.CheckDischargeDate()                                   #new code, added this from covidcase review. modified method logic
         self.CheckDiagnosisDate()
@@ -323,22 +323,23 @@ class Anaplasma(NBSdriver):
         if self.culture_positive == "Yes":
             self.issues.append("Culture positive is marked as Yes.")
 
-    def CheckHospitalization(self):
-        """ Read hospitalization status. If yes need date and hospital """
-        self.hospitalization_indicator = self.ReadText('//*[@id="INV128"]')
-        if self.hospitalization_indicator == "Yes":
-            hospital_name = self.ReadText('//*[@id="INV184"]')
-            if not hospital_name:
-                self.issues.append('Hospital name missing.')
-                print(f"hospitalization, hospital_name: {hospital_name}")
-            self.admission_date = self.ReadDate('//*[@id="INV132"]')
-            # if not self.admission_date:
-            #     self.issues.append('Admission date is missing.')
-            #     print(f"hospitalization, admission_date: {self.admission_date}")
-            if self.admission_date and self.admission_date > self.now:
-                self.issues.append('Admission date cannot be in the future.')
-                print(f"hospitalization, admission_date: {self.admission_date}")
-        # elif self.hospitalization_indicator not in ['Yes', 'No']: 
+    # def CheckHospitalization(self):
+    #     """ Read hospitalization status. If yes need date and hospital """
+    #     self.hospitalization_indicator = self.ReadText('//*[@id="INV128"]')
+    #     if self.hospitalization_indicator == "Yes":
+    #         hospital_name = self.ReadText('//*[@id="INV184"]')
+    #         if not hospital_name:
+    #             self.issues.append('Hospital name missing.')
+    #             print(f"hospitalization, hospital_name: {hospital_name}")
+    #         self.admission_date = self.ReadDate('//*[@id="INV132"]')
+    #         # if not self.admission_date:
+    #         #     self.issues.append('Admission date is missing.')
+    #         #     print(f"hospitalization, admission_date: {self.admission_date}")
+    #         if self.admission_date and self.admission_date > self.now:
+    #             self.issues.append('Admission date cannot be in the future.')
+    #             print(f"hospitalization, admission_date: {self.admission_date}")
+        #elif self.hospitalization_indicator == 'No': 
+
         #     self.issues.append("Patient hospitalization status not indicated.")
             
     def CheckIllnessDurationUnits(self):
@@ -383,6 +384,32 @@ class Anaplasma(NBSdriver):
                 self.issues.append('Patient is immunosurpressed, but the condition is not listed.')
                 print(f"Immunosuppressed: {self.ImmunosupressedIndicator}")
 
+    def CheckConfirmationDate(self):
+        """Confirmation date must be on or after report/received/investigation date."""
+        self.confirmation_date = self.ReadDate('//*[@id="INV162"]')
+        if not self.confirmation_date:
+            self.issues.append("Confirmation date is blank.")
+            print(f"self.confirmation_date: {self.confirmation_date}")
+        else:
+            if self.received_date and self.confirmation_date < self.received_date:
+                self.issues.append("Confirmation date cannot be prior to received date.")
+                print(f"self.confirmation_date: {self.confirmation_date}")
+            if self.report_date and self.confirmation_date < self.report_date:
+                self.issues.append("Confirmation date cannot be prior to report date.")
+                print(f"self.confirmation_date: {self.confirmation_date}")
+            if (
+                self.investigation_start_date
+                and self.confirmation_date < self.investigation_start_date
+            ):
+                self.issues.append(
+                    "Confirmation date cannot be before investigation start date."
+                )
+                print(f"self.confirmation_date: {self.confirmation_date}")
+            if self.confirmation_date > self.now:
+                self.issues.append("Confirmation date cannot be in the future.")
+                print(f"self.confirmation_date: {self.confirmation_date}")
+        return self.confirmation_date
+    
     def CheckLifeThreatening(self):
         """ If patient has a life threatening condition, need condition info """
         self.LifeThreateningIndicator = self.ReadText('//*[@id="ME24117"]')
@@ -499,7 +526,6 @@ class Anaplasma(NBSdriver):
             if (self.fourFoldChange == "Yes" or self.other_diagnostic_test == "Yes") and has_any_symptom and ("Laboratory confirmed" in self.confirmation_method or self.pcr_positive == "Yes"):
                 # if "Laboratory confirmed" not in self.confirmation_method:
                 #     self.issues.append("Confirmation method should be 'Laboratory Confirmed'.")
-
                 if self.CaseStatus != "Confirmed":
                     self.issues.append("Meets case definition for a confirmed case but is not a confirmed case.")
                     self.CorrectCaseStatus = "Confirmed"
@@ -746,15 +772,23 @@ class Anaplasma(NBSdriver):
 
     def CheckTravelInfo(self):
         travel_outside_us = self.ReadText('//*[@id="TRAVEL10"]')
-        travel_outside_maine_but_usa = self.ReadText('//*[@id="ME10116"]')
-        travel_outside_county_but_maine = self.ReadText('//*[@id="ME10117"]')
-        self.travel_outside_home = [travel_outside_county_but_maine, travel_outside_us, travel_outside_maine_but_usa]
+        self.travel_outside_maine_but_usa = self.ReadText('//*[@id="ME10116"]')
+        self.travel_outside_county_but_maine = self.ReadText('//*[@id="ME10117"]')
+        self.travel_outside_home = [self.travel_outside_county_but_maine, travel_outside_us, self.travel_outside_maine_but_usa]
         travel_location_international = self.ReadText('//*[@id="ME12107"]')
         travel_location_domestic = self.ReadText('//*[@id="ME12108"]')
         travel_county = self.ReadText('//*[@id="ME24128"]')
-        self.travel_info = [travel_outside_county_but_maine, travel_outside_us, travel_outside_maine_but_usa, travel_location_domestic, travel_location_international, travel_county]
-        if all(info not in ["Yes", "No", "Unknown"] for info in self.travel_info):
-            self.issues.append("Missing travel information.")
+        disease_acquired = self.ReadText('//*[@id="INV152"]')
+        if not self.travel_outside_county_but_maine or self.travel_outside_county_but_maine == "Unknown" or not self.travel_outside_maine_but_usa or self.travel_outside_maine_but_usa == "Unknown":
+            if disease_acquired != 'Unknown' or not disease_acquired:
+                self.issues.append(f"Travel outside county but within Maine is blank or unknown but disease acquired is {disease_acquired}.")
+        elif self.travel_outside_county_but_maine == "Yes" and  self.travel_outside_maine_but_usa == 'Yes':
+            if disease_acquired == 'Indigenous' or not disease_acquired:
+                self.issues.append(f"Travel outside county but within Maine is {self.travel_outside_county_but_maine} and travel outside Maine but within US is {self.travel_outside_maine_but_usa} but disease acquired is {disease_acquired}.")
+        # self.travel_info = [self.travel_outside_county_but_maine, travel_outside_us, self.travel_outside_maine_but_usa, travel_location_domestic, travel_location_international, travel_county]
+        # if all(info not in ["Yes", "No", "Unknown"] for info in self.travel_info):
+        #     self.issues.append("Missing travel information.")
+
 
     def CheckSymptoms(self):
         """ Check patient symptoms, Patient needs one if they have a DNA test or two if there have an antibody test. """
@@ -996,6 +1030,18 @@ class Anaplasma(NBSdriver):
                 self.CorrectCaseStatus = "Not a Case"
 
     def CheckLTF(self):
+        travel_outside_us = self.ReadText('//*[@id="TRAVEL10"]')
+        self.travel_outside_maine_but_usa = self.ReadText('//*[@id="ME10116"]')
+        self.travel_outside_county_but_maine = self.ReadText('//*[@id="ME10117"]')
+        self.travel_outside_home = [self.travel_outside_county_but_maine, travel_outside_us, self.travel_outside_maine_but_usa]
+        travel_location_international = self.ReadText('//*[@id="ME12107"]')
+        travel_location_domestic = self.ReadText('//*[@id="ME12108"]')
+        travel_county = self.ReadText('//*[@id="ME24128"]')
+        #disease_acquired = self.ReadText('//*[@id="INV152"]')
+        self.travel_info = [self.travel_outside_county_but_maine, travel_outside_us, self.travel_outside_maine_but_usa, travel_location_domestic, travel_location_international, travel_county]
+        # if all(info not in ["Yes", "No", "Unknown"] for info in self.travel_info):
+        #     self.issues.append("Missing travel information.")
+
         patient_ltf = self.ReadText('//*[@id="ME64100"]')
         if patient_ltf == "No" and any(info is None for info in self.travel_info ):
             self.issues.append(" Pt not interviewed, Travel question shouldn't be blank")
@@ -1008,41 +1054,6 @@ class Anaplasma(NBSdriver):
         if patient_ltf == "Unknown" and self.CaseStatus in ["Confirmed", "Probable", "Not a Case", "Suspect"]:
             self.issues.append(f"LTF is unknown when case status is {self.CaseStatus}.")
 
-
-    # def RejectNotification(self, n=1):
-    #     """ Reject notification on first case in notification queue.
-    #     To be used when issues were encountered during review of the case."""
-    #     print("issues seen in reject:", self.issues)
-    #     reject_path = f'//*[@id="parent"]/tbody/tr[{n}]/td[2]/img'
-    #     main_window_handle = self.current_window_handle
-    #     WebDriverWait(self,self.wait_before_timeout).until(EC.element_to_be_clickable((By.XPATH, reject_path)))
-    #     self.find_element(By.XPATH,reject_path).click()
-    #     rejection_comment_window = None
-    #     for handle in self.window_handles:
-    #         if handle != main_window_handle:
-    #             rejection_comment_window = handle
-    #             break
-    #     if rejection_comment_window:
-    #         self.switch_to.window(rejection_comment_window)
-    #         timestamp = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
-    #         self.issues.append('-nbsbot ' + timestamp)
-    #         self.find_element(By.XPATH,'//*[@id="rejectComments"]').send_keys(' '.join(self.issues))
-    #         self.find_element(By.XPATH,'/html/body/form/table/tbody/tr[3]/td/input[1]').click()
-    #         self.switch_to.window(main_window_handle)
-    #         self.num_rejected += 1
-            
-    # def ApproveNotification(self):
-    #     """ Approve notification on first case in notification queue. """
-    #     main_window_handle = self.current_window_handle
-    #     self.find_element(By.XPATH,'//*[@id="createNoti"]').click()
-    #     for handle in self.window_handles:
-    #         if handle != main_window_handle:
-    #             approval_comment_window = handle
-    #             break
-    #     self.switch_to.window(approval_comment_window)
-    #     self.find_element(By.XPATH,'//*[@id="botcreatenotId"]/input[1]').click()
-    #     self.switch_to.window(main_window_handle)
-    #     self.num_approved += 1
     
     def SendAnaplasmaEmail(self, body, inv_id, email=None):
         message = EmailMessage()
@@ -1053,9 +1064,12 @@ class Anaplasma(NBSdriver):
             message['To'] = ', '.join(["disease.reporting@maine.gov", email])
         else:
             message['To'] = ', '.join(["disease.reporting@maine.gov"])
-        smtpObj = smtplib.SMTP(self.smtp_server)
-        smtpObj.send_message(message)
-        print('sent email', inv_id)
+        try:
+            with smtplib.SMTP(self.smtp_server, timeout=10) as smtp_client:
+                smtp_client.send_message(message)
+            print('sent email', inv_id)
+        except (OSError, smtplib.SMTPException) as e:
+            print(f"Email notification failed for {inv_id}; case action was already submitted: {e}")
 
     def CheckJurisdiction(self):
         """Override base CheckJurisdiction to add anaplasma-specific logic for out of state cases."""
@@ -1074,3 +1088,35 @@ class Anaplasma(NBSdriver):
         self.CaseStatus = self.ReadText('//*[@id="INV163"]')
     #     self.epi = self.ReadText('(//tr[contains(@class, "cellColor")][2]/td[3]/span[2])')
         # '(/tr[contains(@class, "cellColor")][2]/td[2]/span[1])'
+   
+    # def CheckCaseStatusAna1(self):
+    #     self.case_status = self.ReadText('//*[@id="INV163"]')
+    #     self.fourfold_change = self.ReadText('//*[@id="ME24115"]') 
+    #     self.pcr_positive = self.ReadText('//*[@id="ME24149"]')
+        # self.immunostain_positive = self.ReadText('//*[@id="ME24151"]')
+        # self.culture_positive = self.ReadText('//*[@id="ME22119"]')
+        # self.Fever = self.ReadText('//*[@id="ME14101"]') #,'Fever should not be left blank.'
+        # self.Anemia = self.ReadText('//*[@id="ME24118"]') #,'Anemia should not be left blank.'
+        # self.Leukopenia = self.ReadText('//*[@id="ME24119"]') #,'Leukopenia should not be left blank.'
+        # self.Thrombocytopenia = self.ReadText('//*[@id="ME24120"]') #,'Thrombocytopenia should not be left blank.'
+        # self.ElevatedHepaticTransaminase =  self.ReadText('//*[@id="ME24121"]') #,'Elevated Heaptic Transaminases should not be left blank.'
+        # #self.Rash = self.ReadText('//*[@id="ME23100"]')
+        # self.Headache = self.ReadText('//*[@id="ME23101"]') #,'Headache should not be left blank.'
+        # self.Myalgia = self.ReadText('//*[@id="ME23102"]') #,'Myalgia should not be left blank.'
+        # self.FatigueMalaise = self.ReadText('//*[@id="ME18116"]') #,'Fatigue/Malaise should not be left blank.'
+        # self.Eschar = self.ReadText('//*[@id="ME24125"]') #,'Eschar should not be left blank.'
+        # #self.Chills =  self.ReadText('//*[@id="ME24126"]') #,'Sweats/Chills should not be left blank.'
+        # #self.Sweats = self.ReadText('//*[@id="ME24127"]')
+        # #self.ElevatedCRP = self.ReadText('//*[@id="NBS729"]') #,'CRP Interpretation should not be left blank.'
+        # #self.ElevatedCRP = self.ReadText('//*[@id="NBS729"]')
+        # self.test_list = [self.fourfold_change,self.pcr_positive,self.immunostain_positive,self.culture_positive]
+        # self.symptoms_list_confirmed= [self.Fever, self.Anemia, self.Leukopenia, self.Thrombocytopenia, self.ElevatedHepaticTransaminase, self.Headache, self.Myalgia, self.FatigueMalaise, self.Eschar]
+        # self.has_any_symptom_confirmed = any(symptom in ['Yes'] for symptom in self.symptoms_list_confirmed)
+        # self.test_list_confirmed = any(test in ['Yes'] for test in self.test_list)
+        # if self.CaseStatus == "Confirmed" :
+        #     if not self.test_list_confirmed:
+        #         self.issues.append("Patient has a confirmed case status, but does not have any of the required laboratory tests for confirmation.")
+        #     if self.test_list_confirmed and not self.has_any_symptom_confirmed:
+        #         self.issues.append("Patient has a confirmed case status, but does not have any of the required symptoms for confirmation.")
+        #     if self.has_any_symptom_confirmed:
+        #         pass
