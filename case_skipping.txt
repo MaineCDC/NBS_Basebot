@@ -382,3 +382,8 @@ Stacktrace:
 2026-12-01 12:02:46  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
 2026-12-01 12:09:00  === RUN START === - mode=LIVE; cap=7; 7 Anaplasma case(s) in queue
 2026-12-01 12:38:12  === RUN END === - reviewed 7 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-12-02 11:32:32  === RUN START === - mode=LIVE; cap=12; 12 Anaplasma case(s) in queue
+2026-12-02 11:50:58  CAS11182069ME01 - Queue top changed after re-sort (expected 'KEITH, TAMMY', saw 'MIRZOYEVA, POLINA'); advanced past case without acting to avoid acting on the wrong case. Issues: County is blank.
+2026-12-02 11:56:47  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-12-04 08:44:18  === RUN START === - mode=LIVE; cap=8; 8 Anaplasma case(s) in queue
+2026-12-04 08:56:47  === RUN END === - reviewed 8 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx

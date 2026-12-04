@@ -241,7 +241,10 @@ class ILIOutbreak(NBSdriver):
         # self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
         if (self.outbreak_reporting_facility == 'School (K-12) or Daycare'):
             if self.current_case_status == 'Confirmed':
-                if self.affected_population_type_list not in self.valid_affected_population_types:
+                if not all(
+                    population_type in self.valid_affected_population_types
+                    for population_type in self.affected_population_type_list
+                ):
                     self.issues.append('Affected Population Type must be Staff or Students.')
                 elif len(self.affected_population) > 1: 
                     for i in range(len(self.affected_population)):
