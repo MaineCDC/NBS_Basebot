@@ -237,7 +237,7 @@ def start_strep(username, password, login_complete=None, is_logged_in=False):
         #     #NBS.send_smtp_email(NBS.covid_informatics_list, 'ERROR REPORT: NBSbot(Group A Strep Notification Review) AKA Athena', tb, 'error email')
             
     NBS.iGAS_notification_bot = True
-    NBS.SendBotRunEmail()
+    #NBS.SendBotRunEmail()
     #NBS.CreateExcelSheet()
     
     print("ending, printing, saving")

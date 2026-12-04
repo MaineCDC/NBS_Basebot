@@ -2,7 +2,7 @@
 """
 Created on Wed Apr 17 10:35:46 2024
 
-@author: Jared.Strauch
+@author: Caleb.Jones
 """
 from tqdm import tqdm
 import time
@@ -56,10 +56,7 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
     NBS = Giardia(production=is_production('giardia'))
     print(f"[giardia] Giardia object created")
     NBS.set_credentials(username, password)
-    print(f"[giardia] Credentials set")
-    print(f"[giardia] About to login (is_logged_in={is_logged_in})...")
     NBS.log_in(is_logged_in)
-    print(f"[giardia] Login complete, setting event...")
     if login_complete:
         login_complete.set()
     print(f"[giardia] Login event set. Now navigating to approval queue...")
@@ -147,6 +144,7 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
                 break
             
             NBS.CheckFirstCase(n)
+            NBS.initial_name = NBS.patient_name
             print("checked first case", "current_iteration:", loop.n)
             
             if NBS.condition == 'Giardiasis':
@@ -183,20 +181,27 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
                     what_do.append("Approve Notification")
                     reason.append("Approved")
                     print("approved", "current_iteration:", loop.n)
-                    if not dry_run:
-
+                    NBS.SortQueue(paths)
+                    if NBS.queue_loaded:
+                        NBS.queue_loaded = None
+                        continue
+                    NBS.CheckFirstCase()
+                    NBS.final_name = NBS.patient_name
+                    if NBS.final_name == NBS.initial_name:
                         NBS.ApproveNotification()
                         actioned = True
-                        print(f"Approved notification for {inv_id}")
-                    else:
-                        print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
-                                        
-                    # NBS.SendGiardiaEmail("Hey, please don't change anything at all and just click CN", inv_id)
-                    # NBS.ReturnApprovalQueue()
-                    # print("returning to approval queue..", "current_iteration:", loop.n)
+                    elif NBS.final_name != NBS.initial_name:
+                        print('Case at top of queue changed. No action was taken on the reviewed case.')
+                        NBS.num_fail += 1
+                    actioned = True
+                    # if not dry_run:
 
-                #NBS.ReturnApprovalQueue()
-                print("returning to approval queue..", "ending_iteration:", loop.n)
+                    #     NBS.ApproveNotification()
+                    #     actioned = True
+                    #     print(f"Approved notification for {inv_id}")
+                    # else:
+                    #     print(f"[DRY-RUN] would APPROVE {inv_id} (no issues)")
+                    
 
                 if NBS.queue_loaded:
                     NBS.queue_loaded = None
@@ -222,8 +227,6 @@ def start_giardia(username, password, login_complete: Event=None, is_logged_in=F
                     NBS.final_name = NBS.patient_name
                     
                     if NBS.final_name == NBS.initial_name:
-                        # Reject by the verified row. If the rejection itself fails,
-                        # advance past the case rather than spin on it forever.
                         try:
                             NBS.RejectNotification(n)
                         except Exception as reject_error:
