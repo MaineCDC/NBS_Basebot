@@ -467,6 +467,7 @@ class Strep(NBSdriver):
         """ Check if high risk exposure is indicated. """ 
         exposure = self.ReadTableToDF('//*[@id="ME128032"]/tbody/tr[1]/td/table')
         if self.current_case_status != 'Not a Case':
+            
             if exposure is not None and not exposure.empty:
                 high_risk_exposure = exposure.loc[0, "High Risk Exposure"]
                 any_igas_cases = exposure.at[0, "Any iGAS cases?"]

@@ -2113,6 +2113,7 @@ class NBSdriver(webdriver.Chrome):
                 # Ultimate fallback
                 disease_case_count = default_count
                 print(f"Could not determine case count, using default value of {default_count}")
+            
             return disease_case_count
 
 
