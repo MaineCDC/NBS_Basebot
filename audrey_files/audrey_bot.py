@@ -262,7 +262,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
             except (StaleElementReferenceException , NoSuchElementException):
                 print(f"StaleElementReferenceException for clear_document_checkbox, trying again... retry_number: {i}")
                 time.sleep(1)
-            except TimeoutException: 
+            except TimeoutException:
                 print(f"TimeoutException for clear_document_checkbox, trying again... retry_number: {i}")
             except Exception as e:
                 print(f"{e} has occured for clear_document_checkbox, retry_number: {i}")
@@ -275,7 +275,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                     result.click()
                     break
             except StaleElementReferenceException:
-                print(f"StaleElementReferenceException for document_type {document_type}, trying again... ")
+                    print(f"StaleElementReferenceException for document_type {document_type}, trying again... ")
             except NoSuchElementException:
                 print(f"NoSuchElementException for document_type {document_type}, trying again... ")
             except Exception as e:
