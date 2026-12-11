@@ -4539,7 +4539,6 @@ class NBSdriver(webdriver.Chrome):
                 disease_case_count = default_count
                 print(f"Could not determine case count, using default value of {default_count}")
         
-        finally:
             return disease_case_count
 
 
