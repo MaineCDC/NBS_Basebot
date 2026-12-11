@@ -2710,8 +2710,8 @@ class NBSdriver(webdriver.Chrome):
             print("Already authenticated on NBS portal page; continuing.")
             self.find_element(By.XPATH, portal_link_xpath).click()
             return
-        self.get_credentials()
-        self.set_credentials(self.username, self.password)
+        if not getattr(self, "username", None) or not getattr(self, "password", None):
+            self.get_credentials()
         login_button_path = '//*[@id="passwordBlock"]/div[3]/input'
         
         auth_wait_seconds = 90  # RSA validation + NBS redirect can be slow
