@@ -113,7 +113,8 @@ class Anaplasma(NBSdriver):
         #     self.issues.append('IgM lab info entered into serology section, but should not be')
         #     print("Issues with serology test type of IgM")
         # else:
-        self.CheckCaseAna()
+        #self.CheckCaseAna()
+        self.CheckCaseStatusAna1()
 
     ####################### Patient Demographics Check Methods ############################
     def CheckAge(self):
@@ -1089,34 +1090,164 @@ class Anaplasma(NBSdriver):
     #     self.epi = self.ReadText('(//tr[contains(@class, "cellColor")][2]/td[3]/span[2])')
         # '(/tr[contains(@class, "cellColor")][2]/td[2]/span[1])'
    
-    # def CheckCaseStatusAna1(self):
-    #     self.case_status = self.ReadText('//*[@id="INV163"]')
-    #     self.fourfold_change = self.ReadText('//*[@id="ME24115"]') 
-    #     self.pcr_positive = self.ReadText('//*[@id="ME24149"]')
-        # self.immunostain_positive = self.ReadText('//*[@id="ME24151"]')
-        # self.culture_positive = self.ReadText('//*[@id="ME22119"]')
-        # self.Fever = self.ReadText('//*[@id="ME14101"]') #,'Fever should not be left blank.'
-        # self.Anemia = self.ReadText('//*[@id="ME24118"]') #,'Anemia should not be left blank.'
-        # self.Leukopenia = self.ReadText('//*[@id="ME24119"]') #,'Leukopenia should not be left blank.'
-        # self.Thrombocytopenia = self.ReadText('//*[@id="ME24120"]') #,'Thrombocytopenia should not be left blank.'
-        # self.ElevatedHepaticTransaminase =  self.ReadText('//*[@id="ME24121"]') #,'Elevated Heaptic Transaminases should not be left blank.'
-        # #self.Rash = self.ReadText('//*[@id="ME23100"]')
-        # self.Headache = self.ReadText('//*[@id="ME23101"]') #,'Headache should not be left blank.'
-        # self.Myalgia = self.ReadText('//*[@id="ME23102"]') #,'Myalgia should not be left blank.'
-        # self.FatigueMalaise = self.ReadText('//*[@id="ME18116"]') #,'Fatigue/Malaise should not be left blank.'
-        # self.Eschar = self.ReadText('//*[@id="ME24125"]') #,'Eschar should not be left blank.'
-        # #self.Chills =  self.ReadText('//*[@id="ME24126"]') #,'Sweats/Chills should not be left blank.'
-        # #self.Sweats = self.ReadText('//*[@id="ME24127"]')
-        # #self.ElevatedCRP = self.ReadText('//*[@id="NBS729"]') #,'CRP Interpretation should not be left blank.'
-        # #self.ElevatedCRP = self.ReadText('//*[@id="NBS729"]')
-        # self.test_list = [self.fourfold_change,self.pcr_positive,self.immunostain_positive,self.culture_positive]
-        # self.symptoms_list_confirmed= [self.Fever, self.Anemia, self.Leukopenia, self.Thrombocytopenia, self.ElevatedHepaticTransaminase, self.Headache, self.Myalgia, self.FatigueMalaise, self.Eschar]
-        # self.has_any_symptom_confirmed = any(symptom in ['Yes'] for symptom in self.symptoms_list_confirmed)
-        # self.test_list_confirmed = any(test in ['Yes'] for test in self.test_list)
-        # if self.CaseStatus == "Confirmed" :
-        #     if not self.test_list_confirmed:
-        #         self.issues.append("Patient has a confirmed case status, but does not have any of the required laboratory tests for confirmation.")
-        #     if self.test_list_confirmed and not self.has_any_symptom_confirmed:
-        #         self.issues.append("Patient has a confirmed case status, but does not have any of the required symptoms for confirmation.")
-        #     if self.has_any_symptom_confirmed:
-        #         pass
+    def CheckCaseStatusAna1(self):
+        self.case_status = self.ReadText('//*[@id="INV163"]')
+        self.CaseStatus = self.case_status
+
+        self.ClinicCompIndicator = self.ReadText('//*[@id="ME12174"]')
+
+        self.fourfold_change = self.ReadText('//*[@id="ME24115"]')
+        self.pcr_positive = self.ReadText('//*[@id="ME24149"]')
+        self.immunostain_positive = self.ReadText('//*[@id="ME24151"]')
+        self.culture_positive = self.ReadText('//*[@id="ME22119"]')
+
+        self.morulae_visualization_positive = self.ReadText('//*[@id="ME24176"]')
+        self.serolgy_positive = self.ReadText('//*[@id="ME24113"]')
+       
+        self.supplemental_igg_titer = getattr(self, "supplemental_igg_titer", None)
+        self.serology_test_type = getattr( self, "serology_test_type", "" )
+        def igg_titer_at_least_128(value):
+            if value is None:
+                return False
+            value = str(value).strip()
+            if not value:
+                return False
+            try:
+                # A result below 128 does not qualify.
+                if value.startswith("<"):
+                    return False
+                # Handle values such as 1:128.
+                if ":" in value:
+                    value = value.split(":")[-1]
+                value = value.replace(">=", "").replace(">", "").strip()
+                return float(value) >= 128
+            except (ValueError, IndexError):
+                return False
+
+        igg_titer_positive = (
+            str(self.serology_test_type).strip().endswith("IgG") and igg_titer_at_least_128(self.supplemental_igg_titer))
+        # 4. READ SYMPTOMS
+        self.Fever = self.ReadText('//*[@id="ME14101"]')
+        self.Anemia = self.ReadText('//*[@id="ME24118"]')
+        self.Leukopenia = self.ReadText('//*[@id="ME24119"]')
+        self.Thrombocytopenia = self.ReadText('//*[@id="ME24120"]')
+        self.ElevatedHepaticTransaminase = self.ReadText('//*[@id="ME24121"]')
+
+        self.Headache = self.ReadText('//*[@id="ME23101"]')
+        self.Myalgia = self.ReadText('//*[@id="ME23102"]')
+        self.FatigueMalaise = self.ReadText('//*[@id="ME18116"]')
+        self.Eschar = self.ReadText('//*[@id="ME24125"]')
+
+        self.Chills = self.ReadText('//*[@id="ME24126"]')
+        self.ElevatedCRP = self.ReadText('//*[@id="NBS729"]')
+        # 5. LABORATORY TEST CLASSIFICATION
+        # A-D: Confirmatory tests
+        self.test_list = [self.fourfold_change,self.pcr_positive,self.immunostain_positive,self.culture_positive ]
+        confirmed_lab_positive = any( test == "Yes" for test in self.test_list)
+        # E-F: Probable tests
+        ef_lab_positive = (self.morulae_visualization_positive == "Yes"or self.serolgy_positive == "Yes"or igg_titer_positive)
+        any_lab_positive = (confirmed_lab_positive or ef_lab_positive)
+        # 6. SYMPTOM CLASSIFICATION
+        self.symptoms_list_confirmed_all = [self.Fever, self.Anemia, self.Leukopenia, self.Thrombocytopenia,
+            self.ElevatedHepaticTransaminase,self.Headache,self.Myalgia,self.FatigueMalaise,self.Eschar,self.Chills,self.ElevatedCRP]
+
+        has_any_symptom_confirmed_all = any( symptom == "Yes"for symptom in self.symptoms_list_confirmed_all)
+        # Fever scenario: exclude fever and chills
+        other_symptoms = [self.Anemia,self.Leukopenia,self.Thrombocytopenia,self.ElevatedHepaticTransaminase,self.Headache,
+            self.Myalgia,self.FatigueMalaise,self.Eschar,self.ElevatedCRP ]
+
+        has_other_symptom = any(symptom == "Yes"for symptom in other_symptoms)
+        # Objective symptoms
+        self.objective_symptoms = [self.Anemia,self.Leukopenia,self.Thrombocytopenia,self.ElevatedHepaticTransaminase,self.ElevatedCRP]
+
+        objective_count = sum(symptom == "Yes" for symptom in self.objective_symptoms)
+
+        # Subjective symptoms INCLUDING chills
+        self.subjective_symptoms = [self.Headache,self.Myalgia,self.FatigueMalaise,self.Chills]
+
+        subjective_count = sum(symptom == "Yes" for symptom in self.subjective_symptoms )
+        # ---------------------------------------
+        # 7. UNKNOWN SYMPTOM CHECK
+        # ---------------------------------------
+        def all_unknown(symptoms):
+            return all(symptom in ("Unknown", "", None) for symptom in symptoms)
+        # Fever scenario: all other symptoms unknown
+        fever_symptoms_unknown = all_unknown(other_symptoms)
+        # Chills scenario: all remaining symptoms unknown.
+        # Chills itself is excluded because it must be Yes.
+        chills_other_symptoms = [self.Anemia,self.Leukopenia,self.Thrombocytopenia,self.ElevatedHepaticTransaminase,
+            self.ElevatedCRP,self.Headache,self.Myalgia,self.FatigueMalaise,self.Eschar]
+        chills_symptoms_unknown = all_unknown(chills_other_symptoms )
+        # ---------------------------------------
+        # 8. DETERMINE EXPECTED CASE STATUS
+        # ---------------------------------------
+        expected_status = "Not a Case"
+        # CLINICAL COMPATIBILITY = UNKNOWN
+        # Any one positive A-F test = Suspect
+        if self.ClinicCompIndicator == "Unknown":
+            if any_lab_positive:
+                expected_status = "Suspect"
+            else:
+                expected_status = "Not a Case"
+        # CLINICAL COMPATIBILITY = YES
+        elif self.ClinicCompIndicator == "Yes":
+            # A-D positive + at least one symptom
+            # = Confirmed
+            if (confirmed_lab_positive and has_any_symptom_confirmed_all):
+                expected_status = "Confirmed"
+            # E-F positive = Probable or Suspect
+            elif ef_lab_positive:
+                # -----------------------------------
+                # FEVER SCENARIO
+                # -----------------------------------
+                if self.Fever == "Yes":
+                    # At least one other symptom,
+                    # excluding chills = Probable
+                    if has_other_symptom:
+                        expected_status = "Probable"
+                    # All other symptoms unknown = Suspect
+                    elif fever_symptoms_unknown:
+                        expected_status = "Suspect"
+                    # Does not satisfy either condition
+                    else:
+                        expected_status = "Not a Case"
+                # -----------------------------------
+                # CHILLS SCENARIO
+                # -----------------------------------
+                elif self.Fever != "Yes" and self.Chills == "Yes":
+                    # At least 1 objective OR
+                    # at least 3 subjective symptoms
+                    # (including chills) = Probable
+                    if (objective_count >= 1 or subjective_count >= 3):
+                        expected_status = "Probable"
+                    # Insufficient symptoms and
+                    # all remaining symptoms unknown = Suspect
+                    elif ( objective_count < 1 or subjective_count < 3) and chills_symptoms_unknown:
+                        expected_status = "Suspect"
+                    # Requirements not satisfied
+                    else:
+                        expected_status = "Not a Case"
+                # -----------------------------------
+                # NO FEVER AND NO CHILLS
+                # -----------------------------------
+                else:
+                    expected_status = "Not a Case"
+            # No qualifying laboratory tests
+            else:
+                expected_status = "Not a Case"
+        # CLINICAL COMPATIBILITY = NO
+        # All other values are rejected
+        else:
+            expected_status = "Not a Case"
+        # --------------------------------------
+        # 9. VALIDATE EXISTING CASE STATUS
+        # ---------------------------------------
+        if self.CaseStatus != expected_status:
+            self.CorrectCaseStatus = expected_status
+            self.issues.append(f"Patient has {self.CaseStatus or 'blank'} case status, "
+                f"but does not satisfy the case definition. "
+                f"Expected case status: {expected_status}.")
+            print(
+                f"REJECTED: {self.CaseStatus}; "f"Expected: {expected_status}")
+        else:
+            print(f"ACCEPTED: {self.CaseStatus}; ""Case definition satisfied.")

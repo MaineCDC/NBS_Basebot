@@ -1174,7 +1174,7 @@ class HepBNotificationReview(NBSdriver):
             # Step 2: text interpretation (STRICT)
             if re.search(r'\b(negative|non[- ]?reactive|not detected|no significant change)\b', value):
                 return "negative"
-            if re.search(r'\b(positive|pos|reactive|detected)\b', value):
+            if re.search(r'\b(positive|pos|reactive|detected|trace)\b', value):
                 return "positive"
             return None
        
@@ -1220,21 +1220,7 @@ class HepBNotificationReview(NBSdriver):
         antibody_result = get_result(self.result_check_anti_hbs)
         antibody_pos = antibody_result == "positive"
         antibody_neg = antibody_result == "negative"
-# 3/30/2026
-        '''dna_pos = is_positive(self.result_check_dna)
-        dna_neg = is_negative(self.result_check_dna)
 
-        antigen_pos = is_positive(self.result_check_antigen)
-        antigen_neg = is_negative(self.result_check_antigen)
-
-        igm_pos = is_positive(self.result_check_igm)
-        igm_neg = is_negative(self.result_check_igm)
-
-        core_pos = is_positive(self.result_check_core)
-        core_neg = is_negative(self.result_check_core)
-
-        hbeag_pos = is_positive(self.result_check_hbeag)
-        hbeag_neg = is_negative(self.result_check_hbeag)'''
 
         # NEW FIX: Validate Documented Negative HBsAg
         previous_negative_exists = False

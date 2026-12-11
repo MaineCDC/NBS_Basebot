@@ -83,6 +83,13 @@ def extract_reference_range_upper_limit(test_result):
         return None
     return re.split(r'\s*-\s*', match.group(1))[-1]
 
+def extract_genotype_result(result_column):
+    result_values = result_column.astype(str)
+    tagged_genotype = result_values.str.extract(r'(\d+[A-Za-z])').loc[0, 0]
+    if pd.isna(tagged_genotype):
+        return result_values.str.extract(r'(\d+)').loc[0, 0]
+    return tagged_genotype
+
 is_in_production = os.getenv('ENVIRONMENT', 'production') != 'development'
 
 @error_handle
@@ -181,6 +188,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                  no_collection_date_ids, below_36_months_ids, send_inv_email_ids,
                  send_alt_email_ids):
         _lst.clear()
+    reviewed_id_lookup = set()
     save_every = int(os.getenv("SAVE_EVERY_CASES", "10"))
     # Whole queue per pass (override the high backstop with MAX_CASES_PER_PASS).
     limit = int(os.getenv("MAX_CASES_PER_PASS", "500"))
@@ -440,7 +448,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
         #Check to see if we have looked at this ELR before by the local ID
         i = 0
         try:
-            while review_queue_table["Local ID"].iloc[i] in reviewed_ids:
+            while review_queue_table["Local ID"].iloc[i] in reviewed_id_lookup:
                 i += 1
         except IndexError:
             print("No IDs to review. Stopping...")
@@ -449,6 +457,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
         #grab the first local ID we haven't reviewed and append it to the list for later use 
         event_id = review_queue_table["Local ID"].iloc[i]
         reviewed_ids.append(event_id) 
+        reviewed_id_lookup.add(event_id)
         action_offsets.append(len(what_do))
         hist[event_id] = []
         #identify the element that has the event id to be reviewed and navigate to that Lab Report
@@ -768,17 +777,16 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
         current_year = datetime.today().year
         #lab_report_table['Date Collected'] = pd.to_datetime(lab_report_table['Date Collected'], format="%m/%d/%Y %I:%M %p", errors='coerce')
         lab_report_table['Date Received'] = pd.to_datetime(lab_report_table['Date Received'], format="%m/%d/%Y %I:%M %p", errors='coerce')
-        for idx, row in lab_report_table.iterrows():
-            date_val = False
-            collected = str(row['Date Collected']).strip()
-            received = row['Date Received']
-            if collected in ["No Date", "None", "NaT", "nat", ""]:
-                if not pd.isna(received) and received.year == current_year:
-                    no_collection_date = True
-                    no_collection_date_ids.append(event_id)
-                    date_val = True
-                    break
-        if date_val == True:
+        missing_collection_date = lab_report_table['Date Collected'].astype(str).str.strip().isin(
+            ["No Date", "None", "NaT", "nat", ""]
+        )
+        received_this_year = (
+            lab_report_table['Date Received'].notna()
+            & lab_report_table['Date Received'].dt.year.eq(current_year)
+        )
+        if (missing_collection_date & received_this_year).any():
+            no_collection_date = True
+            no_collection_date_ids.append(event_id)
             print("No date collected for lab report")
             what_do.append("No date collected for lab report")
             print(f"eventid = {event_id} and action = {what_do}")
@@ -842,6 +850,8 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
         genotype = None
         Hep_inv_assign = False
         Female_handled_epi = False
+        hep_c_rna_result_comments = ""
+        hepb_dna_result_comments = ""
         caseless_assign = False
         perinatal_inv = False
         NBS.incomplete_address_log = []
@@ -873,12 +883,18 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                 search_term2 = "Hepatitis B DNA"
                 resulted_test_table_C = resulted_test_table[resulted_test_table["Resulted Test"].str.contains(f"{search_term1}|{search_term2}")]
                 if len(resulted_test_table_C) == 2:
+                    hepb_dna_result_comments = " ".join(
+                        resulted_test_table_C["Result Comments"].fillna("").astype(str).str.strip()
+                    )
                     resulted_test_table = resulted_test_table_C.iloc[[0]]
             elif test_condition == "Hepatitis C":
                 #Some Hep C RNA tests have base 10 and log 10 values, we only need one. 
                 #Some tests have both Hep C RNA and Genotype. Use the RNA for the workflows, save the genotype in case an investigation needs to be created.
                 resulted_test_table_D = resulted_test_table[resulted_test_table["Resulted Test"].str.contains("HCV RNA|Hepatitis C RNA |HEPATITIS C RNA")]
                 if len(resulted_test_table_D) == 2:
+                    hep_c_rna_result_comments = " ".join(
+                        resulted_test_table_D["Result Comments"].fillna("").astype(str).str.strip()
+                    )
                     resulted_test_table = resulted_test_table_D.iloc[[0]]
                 search_term1 = "HCV Ab|HCV AB|HCV IgG|HCV IgM|HCV ANTIBODY|HCV Antibody|HCV antibody|HCV IGG|HCV IgG"
                 search_term2 = "Hepatitis C Ab|Hepatitis C AB|Hepatitis C IgG|Hepatitis C IgM|Hepatitis C ANTIBODY|Hepatitis C Antibody|Hepatitis C antibody|Hepatitis C IGG|Hepatitis C IgG"  
@@ -1113,8 +1129,10 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                                     continue
                                 else:
                                     mark_reviewed = True
-                        
+
                 case_less_than_not_detected = resulted_test_table["Coded Result / Organism Name"].astype(str).str.contains("<").iloc[0] or resulted_test_table["Text Result"].astype(str).str.contains("<").iloc[0] or resulted_test_table["Numeric Result"].astype(str).str.contains("<").iloc[0] and bool(resulted_test_table['Result Comments'].str.contains("not detected|Not Detected").any()) # if < in result, comments should say not detected
+                num_res = False
+                numeric_less_than_with_comments = False
                 if type(resulted_test_table["Numeric Result"].iloc[0]) == str  and resulted_test_table["Numeric Result"].iloc[0] != "" and bool(re.search(r'\d', resulted_test_table["Numeric Result"].iloc[0])):
                     if resulted_test_table["Numeric Result"].str.extract(r'(\d+)').astype(int).iloc[0,0] > 0:
                         num_res = True
@@ -1152,6 +1170,20 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                     num_res = True
                 else:
                     num_res = False
+                numeric_result = str(resulted_test_table["Numeric Result"].iloc[0]).strip()
+                if "<" in numeric_result and re.search(r"\d", numeric_result):
+                    current_comments = resulted_test_table["Result Comments"].fillna("").astype(str).str.strip()
+                    comments_present = bool(hep_c_rna_result_comments.strip()) or current_comments.ne("").any()
+                    if not comments_present:
+                        caseless_assign_ids.append(event_id)
+                        print("Hepatitis C RNA numeric result has < and no comments; leave for Epi manual review")
+                        what_do.append("Hepatitis C RNA numeric result has < and no comments; leave for Epi manual review")
+                        hist[event_id].append("Hepatitis C RNA numeric result has < and no comments; leave for Epi manual review")
+                        NBS.go_to_home()
+                        continue
+                    num_res = True
+                    case_less_than_not_detected = False
+                    numeric_less_than_with_comments = True
                 #grab negative labs within the last year, put a space for the name so that we don't grab the reference range by accident
                 Neg_lab = lab_report_table[lab_report_table["Test Results"].str.contains(" Neg| NEG| Not Detected| NOT DETECTED| UNDETECTED| not detected| Undetected| undetected")]       
                 Neg_lab = Neg_lab[Neg_lab["Test Results"].str.contains("HEPATITIS C|HCV|Hepatitis C")]
@@ -1159,7 +1191,7 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                 Neg_lab["Date Collected"] = (Neg_lab["Date Collected"].replace("No Date", None))
                 Neg_lab["Date Collected"] = pd.to_datetime(Neg_lab["Date Collected"],format="%m/%d/%Y",errors="coerce").dt.date
                 Neg_lab = Neg_lab[Neg_lab["Date Collected"]>lab_date-relativedelta(years=1)]
-                if case_less_than_not_detected or (any(x in str(resulted_test_table["Coded Result / Organism Name"]).lower() for x in ["undetected", "negative", "unable", "not detected" ])  or any(x in str(resulted_test_table["Text Result"]).lower() for x in ["undetected", "negative", "unable", "not detected"]) or any(x in str(resulted_test_table["Result Comments"]) for x in ["HCV RNA Not Detected"])): 
+                if not numeric_less_than_with_comments and (case_less_than_not_detected or (any(x in str(resulted_test_table["Coded Result / Organism Name"]).lower() for x in ["undetected", "negative", "unable", "not detected" ])  or any(x in str(resulted_test_table["Text Result"]).lower() for x in ["undetected", "negative", "unable", "not detected"]) or any(x in str(resulted_test_table["Result Comments"]) for x in ["HCV RNA Not Detected"]))): 
                     if acute_inv is not None and chronic_inv is not None: 
                         year = int(datetime.today().strftime("%Y"))
                         mmwr_week = Week(year, 1)
@@ -1243,9 +1275,22 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                         continue
                 if test_type == "Antigen" and resulted_test_table["Result Comments"].str.contains("To be confirmed by Neutralization Assay").any():
                     mark_reviewed = True
+                numeric_result = str(resulted_test_table["Numeric Result"].iloc[0]).strip()
+                numeric_less_than_with_comments = False
+                if test_type == "DNA" and "<" in numeric_result and re.search(r"\d", numeric_result):
+                    current_comments = resulted_test_table["Result Comments"].fillna("").astype(str).str.strip()
+                    comments_present = bool(hepb_dna_result_comments.strip()) or current_comments.ne("").any()
+                    if not comments_present:
+                        caseless_assign_ids.append(event_id)
+                        print("Hepatitis B DNA numeric result has < and no comments; leave for Epi manual review")
+                        what_do.append("Hepatitis B DNA numeric result has < and no comments; leave for Epi manual review")
+                        hist[event_id].append("Hepatitis B DNA numeric result has < and no comments; leave for Epi manual review")
+                        NBS.go_to_home()
+                        continue
+                    numeric_less_than_with_comments = True
                 case_less_than_not_detected = resulted_test_table["Coded Result / Organism Name"].astype(str).str.contains("<").iloc[0] or resulted_test_table["Text Result"].astype(str).str.contains("<").iloc[0] or resulted_test_table["Numeric Result"].astype(str).str.contains("<").iloc[0] and bool(resulted_test_table['Result Comments'].str.contains("not detected", case=False).any())
                 
-                if case_less_than_not_detected or ("not detected" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "below threshold" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "not detected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "below threshold" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "unable" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "unable" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "not detected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "negative" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "negative" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "neg" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "neg" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "neg" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Text Result"].iloc[0]).lower()):
+                if not numeric_less_than_with_comments and (case_less_than_not_detected or ("not detected" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "below threshold" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "not detected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "below threshold" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "unable" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "unable" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "not detected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "undetected" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "negative" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "negative" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "neg" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "neg" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "neg" in str(resulted_test_table["Text Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Coded Result / Organism Name"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Numeric Result"].iloc[0]).lower() or "non-reactive" in str(resulted_test_table["Text Result"].iloc[0]).lower())):
                     mark_reviewed = True
                 
                 else:
@@ -1492,10 +1537,6 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
         first_name = first_name.upper().strip(",")
         last_name = last_name.upper().strip(",")
         dob_matches = NBS.patient_list.loc[NBS.patient_list.BIRTH_DT == pat_dob]
-        name_matches = dob_matches.loc[
-            (dob_matches.FIRST_NM == first_name)
-            & (dob_matches.LAST_NM == last_name)
-        ]
         patient_addresses = {
             address.strip().upper()
             for address in dob_matches.STREET_ADDRESS_1.fillna("").astype(str)
@@ -1707,16 +1748,10 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                     NBS.find_element(By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input').send_keys("Yes")
                     if resulted_test_table["Coded Result / Organism Name"].iloc[0] != "":
                         print(f"fgen: {genotype}")
-                        if pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+)').loc[0,0]
-                        elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                        genotype = extract_genotype_result(resulted_test_table["Coded Result / Organism Name"])
                     elif resulted_test_table["Text Result"].iloc[0] != "":
                         print(f"sgen: {genotype}")
-                        if pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+)').loc[0,0]
-                        elif not pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                            genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                        genotype = extract_genotype_result(resulted_test_table["Text Result"])
                     print(f"gen: {genotype}")
                     if genotype is not None:
                         NBS.find_element(By.XPATH, '//*[@id="ME121011"]').send_keys(genotype)
@@ -1726,15 +1761,9 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
                 WebDriverWait(NBS,NBS.wait_before_timeout).until(EC.presence_of_element_located((By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input')))
                 NBS.find_element(By.XPATH, '//*[@id="NBS_INV_HEP_UI_8"]/tbody/tr[34]/td[2]/input').send_keys("Yes")
                 if resulted_test_table["Coded Result / Organism Name"].iloc[0] != "":
-                    if pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+)').loc[0,0]
-                    elif not pd.isna(resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Coded Result / Organism Name"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                    genotype = extract_genotype_result(resulted_test_table["Coded Result / Organism Name"])
                 elif resulted_test_table["Text Result"].iloc[0] != "":
-                    if pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+)').loc[0,0]
-                    elif not pd.isna(resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]):
-                        genotype = resulted_test_table["Text Result"].astype(str).str.extract(r'(\d+[A-Za-z])').loc[0,0]
+                    genotype = extract_genotype_result(resulted_test_table["Text Result"])
                 elif resulted_test_table["Numeric Result"].iloc[0] != "":
                     numeric_result = resulted_test_table["Numeric Result"].iloc[0]
                     if isinstance(numeric_result, (int, float, np.integer, np.floating)):
@@ -2035,16 +2064,28 @@ def start_audrey(username, password, login_complete=None, is_logged_in=False):
             NBS.find_element(By.XPATH, '//*[@id="bd"]/div[1]/a').click()
             
             #go to lab
+            lab_link_path = f"//td[contains(text(),'{event_id.split()[0]}')]/../td/a"
+
+            def find_clickable_lab_link(driver):
+                return next(
+                    (
+                        element
+                        for element in driver.find_elements(By.XPATH, lab_link_path)
+                        if element.is_displayed() and element.is_enabled()
+                    ),
+                    False,
+                )
+
             try:
-                anc = NBS.find_element(By.XPATH,f"//td[contains(text(),'{event_id.split()[0]}')]/../td/a") #possible index error
+                anc = WebDriverWait(NBS, NBS.wait_before_timeout).until(find_clickable_lab_link)
                 anc.click()
-            except (ElementNotInteractableException, NoSuchElementException) as e:
+            except (ElementNotInteractableException, NoSuchElementException, TimeoutException, StaleElementReferenceException):
                 try:
                     WebDriverWait(NBS,NBS.wait_before_timeout).until(EC.element_to_be_clickable((By.XPATH, '//*[@id="tabs0head0"]')))
                     NBS.find_element(By.XPATH, '//*[@id="tabs0head0"]').click()
-                    anc = NBS.find_element(By.XPATH,f"//td[contains(text(),'{event_id.split()[0]}')]/../td/a") #possible index error
+                    anc = WebDriverWait(NBS, NBS.wait_before_timeout).until(find_clickable_lab_link)
                     anc.click()
-                except NoSuchElementException:
+                except (NoSuchElementException, TimeoutException, ElementNotInteractableException):
                     print(f"[audrey] WARNING: Could not find case {event_id.split()[0]} in audit table, skipping...")
                     continue
                 

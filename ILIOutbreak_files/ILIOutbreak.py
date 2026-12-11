@@ -236,7 +236,7 @@ class ILIOutbreak(NBSdriver):
     def CaseStatusIliOutbreak(self):
         inv_id = self.ReadText('//*[@id="bd"]/table[3]/tbody/tr[2]/td[1]/span[2]')
         self.ili_assign_email = False
-        self.ili_assign_email_id = []
+        
         self.valid_affected_population_types = ['Staff','staff','Students','students']
         # self.time_difference = (self.date_last_case_became_ill - self.date_first_case_became_ill).days
         if (self.outbreak_reporting_facility == 'School (K-12) or Daycare'):

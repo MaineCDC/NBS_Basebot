@@ -387,3 +387,5 @@ Stacktrace:
 2026-12-02 11:56:47  === RUN END === - reviewed 11 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
 2026-12-04 08:44:18  === RUN START === - mode=LIVE; cap=8; 8 Anaplasma case(s) in queue
 2026-12-04 08:56:47  === RUN END === - reviewed 8 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx
+2026-12-07 12:34:56  === RUN START === - mode=LIVE; cap=11; 11 Anaplasma case(s) in queue
+2026-12-07 13:00:55  === RUN END === - reviewed 6 case(s); results written to saved/Anaplasma/Anaplasma_bot_activity_final_<date>.xlsx

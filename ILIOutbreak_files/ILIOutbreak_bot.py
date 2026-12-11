@@ -46,6 +46,7 @@ def start_ILIOutbreak(username, password, login_complete=None, is_logged_in=Fals
 
     patients_to_skip = []
     error_list = []
+    NBS.ili_assign_email_id = []
     error = False
     n = 1
     # Names of cases reviewed this pass that could NOT be actioned. Tracked so the
