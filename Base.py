@@ -407,13 +407,14 @@ class NBSdriver(webdriver.Chrome):
         if is_logged_in:
             try:
                 self.go_to_home()
-                print("Reused warm NBS session; returned to Home (no re-login).")
-                return
+                if self._on_nbs_dashboard(timeout=12):
+                    print("Reused warm NBS session; returned to Home (no re-login).")
+                    return
+                print("Warm NBS session expired; attempting a fresh login.")
             except Exception as e:
                 print(f"Warm-session reuse failed ({e}); attempting a fresh login.")
 
-        self.get(self.site)
-        return self._log_in_inductive(is_logged_in)
+        return self._log_in_inductive(is_logged_in=False)
     
     def log_in_v2(self):
         """Log in to MENBS."""

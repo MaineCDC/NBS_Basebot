@@ -466,19 +466,41 @@ class Strep(NBSdriver):
     def CheckHighRiskExposure(self):
         """ Check if high risk exposure is indicated. """ 
         exposure = self.ReadTableToDF('//*[@id="ME128032"]/tbody/tr[1]/td/table')
-        if self.current_case_status != 'Not a Case':
-            
-            if exposure is not None and not exposure.empty:
-                high_risk_exposure = exposure.loc[0, "High Risk Exposure"]
-                any_igas_cases = exposure.at[0, "Any iGAS cases?"]
-                if pd.Series(high_risk_exposure).astype(str).str.contains("Daycare|LTC facility|School").any():
-                    if not exposure.at[0, "Facility Name"]:
-                        self.issues.append('High risk exposure is indicated but facility name is blank.')
-                    if not exposure.at[0, "Any iGAS cases?"]:
-                        self.issues.append('High risk exposure is indicated but any igas cases is blank.')
-                    elif pd.Series(any_igas_cases).astype(str).str.contains("Yes").any():
-                        if not exposure.at[0, "iGAS Case Number"]:
-                            self.issues.append('High risk exposure is indicated but iGAS case number is blank.')
+        if self.current_case_status == 'Not a Case':
+            return
+        if exposure is None or exposure.empty:
+            return
+
+        def normalize_header(header):
+            if isinstance(header, tuple):
+                header = " ".join(str(part) for part in header if str(part) != "nan")
+            return " ".join(str(header).split()).casefold()
+
+        columns = {normalize_header(column): column for column in exposure.columns}
+        required_columns = (
+            "high risk exposure",
+            "facility name",
+            "any igas cases?",
+            "igas case number",
+        )
+        if any(column not in columns for column in required_columns):
+            print(f"Could not read high risk exposure columns: {list(exposure.columns)!r}")
+            self.issues.append('Could not read high risk exposure; manual review is required.')
+            return
+
+        row = exposure.iloc[0]
+        high_risk_exposure = str(row[columns["high risk exposure"]]).strip().casefold()
+        facility_name = str(row[columns["facility name"]]).strip()
+        any_igas_cases = str(row[columns["any igas cases?"]]).strip().casefold()
+        igas_case_number = str(row[columns["igas case number"]]).strip()
+
+        if any(setting in high_risk_exposure for setting in ("daycare", "ltc facility", "school")):
+            if not facility_name:
+                self.issues.append('High risk exposure is indicated but facility name is blank.')
+            if not any_igas_cases:
+                self.issues.append('High risk exposure is indicated but any igas cases is blank.')
+            elif any_igas_cases == "yes" and not igas_case_number:
+                self.issues.append('High risk exposure is indicated but iGAS case number is blank.')
             
     def CheckHypoTension(self):
         hypotension = self.ReadText('//*[@id="ME128033"]')
